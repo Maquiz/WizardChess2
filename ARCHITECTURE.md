@@ -2001,3 +2001,7 @@ Tests/
             ├── LightningQueenTests.cs      Swiftness + Tempest
             └── LightningKingTests.cs       Reactive Blink + Static Field
 ```
+
+## Windows release review
+
+The [release checker](release/README.md) runs on the publisher PC. It compares signed download parts with the tested Windows player and checks game-specific evidence in a local review file. Max approves the resulting ID before upload. Unity and the running game have no dependency on this script.

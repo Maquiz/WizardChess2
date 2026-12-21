@@ -1,0 +1,10 @@
+{
+  "game": "wizard-chess",
+  "executable": "WizardChess.exe",
+  "publicKey": "-----BEGIN PUBLIC KEY-----\nMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAojvBrcrimT4mXJUdipG7\nF4nccDH8bTVLLdnUhzBTLbTbbqFX6Z2s3DiYp13Vi7nQ5hvGl3n0zWdlxeEPPBRX\nN5+Km2Civa9EGVxupn+N3bQ1YlIPBtEGtXXGDddtbV+PsoO6czaAvCQem+h31EYn\nFjFLtuFYCOObYcYOD1q14uOqLm/7zEtMMBrFuI6iydc8DP5flnL1VZw9oHDAjY8Q\nOZPPadihgoCvwb17Jkz8i7rYCb69yRE99uXUQTqjGXADc6/cyFu+JwLZVqx/wd1X\nSzHcurF8iTlIihbZBroPBMzbX314+mfHyxUb0/ze5H6E3HmWGg9tjWq+Nb7+rS4i\nZQLsapleeFI97GkubrIylhipZIv80FUqK9mH0BmtICkw6eExYIPEVcZzAjdqSoqG\n9RVslSGRerJ4tI/4H8a/VGuslOJHjJg9PrbUm5o2DtH7TMfp2APyoiA8zQAPoIKB\nTCqp3msiB1wO6KZBzyihAmRlemz16OF3oxyZkLjpN5s5AgMBAAE=\n-----END PUBLIC KEY-----",
+  "features": {
+    "first": "Choose a deck, start a game and verify legal moves, turn order and king safety.",
+    "second": "Cast a targeted spell and verify its effect, cooldown and the opponent's response.",
+    "third": "Reach checkmate, verify the result and start a clean rematch."
+  }
+}
