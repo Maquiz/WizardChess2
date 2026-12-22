@@ -8,9 +8,12 @@ using System.Collections.Generic;
 /// Access via the static Log() method from anywhere.
 /// Can be collapsed/expanded via toggle button.
 /// </summary>
-public class GameLogUI : MonoBehaviour
+public class GameLogUI : MonoBehaviour, IHudPart
 {
     private static GameLogUI instance;
+
+    /// <summary>Whether the log takes up its corner of the screen. The camera leaves room for it.</summary>
+    public static bool LogShown { get; private set; }
 
     private GameObject panelObj;
     private GameObject floatingToggleButton; // Shown when panel is collapsed
@@ -28,12 +31,16 @@ public class GameLogUI : MonoBehaviour
         instance = this;
         CreateUI();
 
-        // Start collapsed on portrait mode (mobile)
-        if (Screen.height > Screen.width)
-        {
-            SetExpanded(false);
-        }
+        BuiltExpanded();
     }
+
+    // Open where there is room for it, folded away on phones
+    private void BuiltExpanded() { SetExpanded(!UIKit.Portrait && !UIKit.Compact); }
+
+    public void BuildHud() { CreateUI(); RefreshText(); BuiltExpanded(); }
+
+    /// <summary>Fold the log away, if it is open.</summary>
+    public static void Collapse() { if (instance != null && instance.isExpanded) instance.SetExpanded(false); }
 
     void LateUpdate()
     {
@@ -72,6 +79,7 @@ public class GameLogUI : MonoBehaviour
             panelObj.SetActive(isExpanded);
         }
 
+        LogShown = isExpanded;
         if (floatingToggleButton != null)
         {
             floatingToggleButton.SetActive(!isExpanded);

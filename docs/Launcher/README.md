@@ -1,9 +1,9 @@
-# Wizard Chess launcher logo
+# Wizard Chess launcher art
 
 ![Wizard Chess](Logo.svg)
 
-The split ivory and blue crest and checked base follow the [two views of the board](../../Wizard%20Chess/Assets/Screenshots/screenshot-20260126-163433.png). The dark violet ground echoes the [game menu](../../Wizard%20Chess/Assets/Screenshots/screenshot-20260127-215801.png).
+- [Logo.svg](Logo.svg): transparent vector logo in the game's own title font, fire over ice. Drawn by `tools/draw-logos.mjs` in the launcher repository. Cinzel Decorative is outlined, so no font is needed; it is under the SIL Open Font License.
+- [Poster.jpg](Poster.jpg): library cover. The title screen artwork with soft edges, so wide launcher windows never show a hard border.
+- `screenshot-*.png`: captured from the running game with `PlaytestCapture` at 1920x1080 and scaled to 1600x900.
 
-[Logo.svg](Logo.svg) is the standalone transparent master for MaxPower Games. Its Almendra lettering is outlined, so the logo has no external font dependency. The launcher repository stores the drawing source in `tools/draw-logos.mjs` and copies this file with `npm run import-art`. The typeface is distributed under the SIL Open Font License.
-
-Reviewed on 2026-12-20 against the project working tree at 1afe6f13. The launcher uses this mark for the library and game details. This artwork is outside Unity’s Assets directory and does not change game scenes, player builds or menus.
+The launcher copies these files with `npm run import-art -- .. wizard-chess`.

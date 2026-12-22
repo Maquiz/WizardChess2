@@ -64,6 +64,7 @@ public class ElementalWorld : MonoBehaviour
 
     private void Build(GameMaster gm, int white, int black)
     {
+        if (Lite) { Shader.EnableKeyword("ELEMENTAL_LITE"); Application.targetFrameRate = 60; } else Shader.DisableKeyword("ELEMENTAL_LITE");
         decalShader = Shader.Find("Elemental/Decal");
         boltMat = new Material(Shader.Find("Elemental/Bolt"));
         quad = new Mesh { name = "Decal" };
@@ -189,11 +190,14 @@ public class ElementalWorld : MonoBehaviour
 
     private static float Panel(Vector3 d, Vector3 dir, float size) { return Mathf.SmoothStep(0, 1, Mathf.InverseLerp(size, size * .7f, Vector3.Angle(d, dir) * Mathf.Deg2Rad)); }
 
+    /// <summary>Phones get cheaper shaders, half the resting particles and a shorter glow chain.</summary>
+    public static bool Lite { get { return PlatformDetector.IsMobile; } }
+
     /// <summary>Material for a piece or a rock of the given element.</summary>
     public static Material BodyMaterial(int element, float seed)
     {
         bool ice = element == ChessConstants.ELEMENT_ICE;
-        Shader s = Shader.Find(ice ? "Elemental/Ice" : "Elemental/Piece");
+        Shader s = Shader.Find(ice ? (Lite ? "Elemental/IceLite" : "Elemental/Ice") : "Elemental/Piece");
         if (s == null || !s.isSupported) return null;
         Material m = new Material(s);
         if (!ice) m.SetFloat("_Kind", element);

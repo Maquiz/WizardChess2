@@ -24,7 +24,7 @@ public class AIMatchPanel : MonoBehaviour
     {
         deckData = data; selectedDifficulty = 1; selectedSlot = -1;
         if (page != null) Destroy(page);
-        RectTransform c = MainMenuUI.Page(transform, "Play vs AI", () => menuUI.ReturnFromAIMatch()); page = c.parent.gameObject;
+        RectTransform c = MainMenuUI.Page(transform, "Play vs AI", () => menuUI.ReturnFromAIMatch()); page = UIKit.PageRoot(c);
         UIKit.Column(c, 18);
         UIKit.Label(c, "L1", "Difficulty", 30, UIKit.Muted);
         RectTransform row = UIKit.Item(c, "Difficulty", 112); HorizontalLayoutGroup g = UIKit.Row(row, 16); g.childForceExpandWidth = true;

@@ -34,25 +34,25 @@ public class DeckEditorPanel : MonoBehaviour
     {
         if (page != null) Destroy(page);
         bool tall = UIKit.Portrait;
-        RectTransform c = MainMenuUI.Page(transform, "Manage decks", () => menuUI.ReturnFromDeckEditor()); page = c.parent.gameObject;
+        RectTransform c = MainMenuUI.Page(transform, "Manage decks", () => menuUI.ReturnFromDeckEditor()); page = UIKit.PageRoot(c);
         UIKit.Column(c, tall ? 26 : 18);
 
         RectTransform top = UIKit.Item(c, "Top", 66); UIKit.Row(top, 14);
         UIKit.Size(UIKit.Button(top, "PrevSlot", "<", ButtonStyle.Plain, () => Navigate(-1)), 66, 72);
-        slotText = UIKit.Label(top, "Slot", "", 30, UIKit.Ink, TextAnchor.MiddleCenter, true); UIKit.Size(slotText, -1, tall ? 130 : 170);
+        slotText = UIKit.Label(top, "Slot", "", 30, UIKit.Ink, TextAnchor.MiddleCenter, true); UIKit.Size(slotText, -1, tall ? 110 : 170);
         UIKit.Size(UIKit.Button(top, "NextSlot", ">", ButtonStyle.Plain, () => Navigate(1)), 66, 72);
         nameInput = UIKit.Input(top, "DeckName", "Name this deck", 30); UIKit.Size(nameInput, 66, -1, 1); nameInput.onValueChanged.AddListener(_ => Touch());
-        UIKit.Size(UIKit.Button(top, "SaveButton", "Save", ButtonStyle.Primary, Save), 66, tall ? 150 : 200);
+        UIKit.Size(UIKit.Button(top, "SaveButton", "Save", ButtonStyle.Primary, Save), 66, tall ? 130 : 200);
         status = UIKit.Label(c, "Status", "", 26, UIKit.Muted, TextAnchor.MiddleRight); UIKit.Size(status, 30);
 
         RectTransform g = UIKit.Item(c, "Pieces"); GridLayoutGroup grid = g.gameObject.AddComponent<GridLayoutGroup>();
-        grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount; grid.constraintCount = tall ? 4 : 8; grid.spacing = new Vector2(12, 12); grid.cellSize = tall ? new Vector2(232, 170) : new Vector2(196, 176); grid.childAlignment = TextAnchor.UpperCenter;
+        grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount; grid.constraintCount = tall ? 4 : 8; grid.spacing = new Vector2(12, 12); grid.cellSize = tall ? new Vector2(214, 170) : UIKit.Compact ? new Vector2(158, 146) : new Vector2(196, 176); grid.childAlignment = TextAnchor.UpperCenter;
         for (int i = 0; i < 16; i++)
         {
             int piece = Order[i]; RectTransform t = UIKit.Item(g, "Piece_" + piece); t.gameObject.AddComponent<Image>(); UIKit.Tile(t);
             cells[i] = t.gameObject.AddComponent<Button>(); cells[i].targetGraphic = t.GetComponent<Image>(); UIKit.Tint(cells[i]); cells[i].onClick.AddListener(() => { selected = piece; Refresh(); });
             UIKit.Column(t, 2, 10, TextAnchor.MiddleCenter).childForceExpandWidth = false;
-            pieceIcons[i] = UIKit.Icon(t, UIKit.PieceIcon(PieceIndexHelper.GetPieceType(piece)), 96, Color.white);
+            pieceIcons[i] = UIKit.Icon(t, UIKit.PieceIcon(PieceIndexHelper.GetPieceType(piece)), UIKit.Compact ? 76 : 96, Color.white);
             UIKit.Label(t, "Name", PieceIndexHelper.GetPieceLabel(piece), 25, UIKit.Ink, TextAnchor.MiddleCenter);
             Image e = UIKit.Icon(t, null, 40, Color.white); e.GetComponent<LayoutElement>().ignoreLayout = true; elementIcons[i] = e;
             RectTransform er = (RectTransform)e.transform; er.anchorMin = er.anchorMax = er.pivot = Vector2.one; er.anchoredPosition = new Vector2(-10, -10); er.sizeDelta = new Vector2(40, 40);

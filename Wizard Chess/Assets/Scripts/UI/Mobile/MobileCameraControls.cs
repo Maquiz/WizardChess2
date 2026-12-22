@@ -6,7 +6,7 @@ using UnityEngine.UI;
 /// Shows 3 buttons in the bottom-left corner (White/Black/Top views).
 /// Only visible when PlatformDetector.IsMobile is true.
 /// </summary>
-public class MobileCameraControls : MonoBehaviour
+public class MobileCameraControls : MonoBehaviour, IHudPart
 {
     private GameObject container;
     private CameraMove cameraMove;
@@ -47,12 +47,21 @@ public class MobileCameraControls : MonoBehaviour
         isInitialized = true;
     }
 
+    public void BuildHud() { if (isInitialized) CreateUI(); }
+
     private void CreateUI()
     {
-        RectTransform r = UIKit.Pin(UIKit.HudRoot, "MobileCameraControls", Vector2.zero, new Vector2(28, UIKit.Portrait ? 28 : 104), new Vector2(456, 72)); container = r.gameObject;
+        RectTransform r = UIKit.Pin(UIKit.HudRoot, "MobileCameraControls", UIKit.Portrait ? Vector2.zero : new Vector2(1, 0), new Vector2(UIKit.Portrait ? 28 : -28, UIKit.Portrait ? 28 : 104), new Vector2(UIKit.Portrait ? 456 : 420, 72)); container = r.gameObject;
         UIKit.Row(r, 12).childForceExpandWidth = true;
         string[] names = { "White", "Black", "Top" };
         for (int i = 0; i < 3; i++) { int view = i + 1; UIKit.Size(UIKit.Button(r, names[i] + "View", names[i], ButtonStyle.Plain, () => OnCameraViewClicked(view), 0, 27, 72), 72, -1, 1); }
+    }
+
+    // On wide screens the buttons sit on the right, above the log or its button, so they never cover the board
+    void Update()
+    {
+        if (container == null || UIKit.Portrait) return;
+        ((RectTransform)container.transform).anchoredPosition = new Vector2(-28, GameLogUI.LogShown ? 374 : 104);
     }
 
     private void OnCameraViewClicked(int viewIndex)

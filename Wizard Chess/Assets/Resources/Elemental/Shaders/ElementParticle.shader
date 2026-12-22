@@ -11,6 +11,7 @@ Shader "Elemental/Particle"
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 3.5
+        #pragma multi_compile _ ELEMENTAL_LITE
             #include "UnityCG.cginc"
             #include "ElementalNoise.cginc"
             struct A { float4 v : POSITION; float4 c : COLOR; float4 uv : TEXCOORD0; };

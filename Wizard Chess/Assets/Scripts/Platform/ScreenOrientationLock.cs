@@ -14,7 +14,7 @@ public class ScreenOrientationLock : MonoBehaviour
     }
 
     /// <summary>
-    /// Lock orientation to landscape. Safe to call multiple times.
+    /// Allow portrait and both landscape directions on phones and tablets. Safe to call multiple times.
     /// </summary>
     public static void Initialize()
     {
@@ -23,14 +23,12 @@ public class ScreenOrientationLock : MonoBehaviour
 
         if (PlatformDetector.IsMobile)
         {
-            // Allow both landscape orientations, but no portrait
+            // Every screen has a portrait and a landscape layout, so follow the device
             Screen.autorotateToLandscapeLeft = true;
             Screen.autorotateToLandscapeRight = true;
-            Screen.autorotateToPortrait = false;
+            Screen.autorotateToPortrait = true;
             Screen.autorotateToPortraitUpsideDown = false;
             Screen.orientation = ScreenOrientation.AutoRotation;
-
-            Debug.Log("[ScreenOrientationLock] Locked to landscape orientations");
         }
     }
 
@@ -57,7 +55,7 @@ public class ScreenOrientationLock : MonoBehaviour
     }
 
     /// <summary>
-    /// Return to auto-rotation (landscape only).
+    /// Return to auto-rotation.
     /// </summary>
     public static void AllowAutoRotation()
     {

@@ -9,6 +9,7 @@ Shader "Elemental/Tile"
         #define _SPECULARHIGHLIGHTS_OFF 1 // a broad sheen would grey out the dark squares
         #pragma surface surf Standard fullforwardshadows vertex:vert
         #pragma target 3.5
+        #pragma multi_compile _ ELEMENTAL_LITE
         #include "ElementalNoise.cginc"
         float _Kind, _Light; float4 _Glow;
         struct Input { float3 worldPos; float2 q; };

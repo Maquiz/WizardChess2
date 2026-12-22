@@ -10,6 +10,7 @@ Shader "Elemental/Sky"
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 3.5
+        #pragma multi_compile _ ELEMENTAL_LITE
             #include "UnityCG.cginc"
             #include "ElementalNoise.cginc"
             float4 _Left, _Mid, _Right;

@@ -3,7 +3,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>Result screen: who won and how, with Rematch and Main menu.</summary>
-public class GameOverUI : MonoBehaviour
+public class GameOverUI : MonoBehaviour, IHudPart
 {
     private GameMaster gm;
     private GameObject overlay;
@@ -14,7 +14,11 @@ public class GameOverUI : MonoBehaviour
 
     void Start()
     {
-        gm = GetComponent<GameMaster>();
+        gm = GetComponent<GameMaster>(); BuildHud();
+    }
+
+    public void BuildHud()
+    {
         RectTransform p = UIKit.Dialog(UIKit.HudRoot, "GameOverOverlay", " ", UIKit.Portrait ? 860 : 780, UIKit.FireEdge); overlay = p.parent.gameObject;
         heading = p.Find("Heading").GetComponent<Text>(); heading.fontSize = 66;
         detail = UIKit.Label(p, "Detail", "", 32, UIKit.Ink, TextAnchor.MiddleCenter);

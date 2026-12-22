@@ -8,7 +8,7 @@ using UnityEngine.UI;
 /// Check, checkmate and resignation. Check: horns, a red pulse, and lines of threat from every attacker to a trembling king.
 /// Checkmate: the light dies down, the camera closes in, and the attacker's element brings the king down.
 /// </summary>
-public class KingDrama : MonoBehaviour
+public class KingDrama : MonoBehaviour, IHudPart
 {
     /// <summary>True once any ending has played, so the result screen can open.</summary>
     public bool Finished { get; private set; }
@@ -23,9 +23,13 @@ public class KingDrama : MonoBehaviour
 
     void Start()
     {
-        gm = GetComponent<GameMaster>();
+        gm = GetComponent<GameMaster>(); BuildHud();
+    }
+
+    public void BuildHud()
+    {
         vignette = UIKit.Fill(UIKit.Hud.transform, "DangerFlash").gameObject.AddComponent<Image>(); vignette.sprite = UIKit.Vignette; vignette.raycastTarget = false; vignette.color = Color.clear; vignette.transform.SetAsFirstSibling();
-        banner = UIKit.Label(UIKit.HudRoot, "BigWord", "", UIKit.Portrait ? 110 : 150, UIKit.Gold, TextAnchor.MiddleCenter, false, true); UIKit.Stretch(banner, 40); banner.rectTransform.anchorMin = new Vector2(0, .56f);
+        banner = UIKit.Label(UIKit.HudRoot, "BigWord", "", UIKit.Portrait ? 118 : UIKit.Compact ? 120 : 150, UIKit.Gold, TextAnchor.MiddleCenter, false, true); UIKit.Stretch(banner, 40); banner.rectTransform.anchorMin = new Vector2(0, .56f);
         Outline o = banner.gameObject.AddComponent<Outline>(); o.effectColor = new Color(.5f, .02f, .02f, .8f); o.effectDistance = new Vector2(3, -3); banner.gameObject.SetActive(false);
     }
 

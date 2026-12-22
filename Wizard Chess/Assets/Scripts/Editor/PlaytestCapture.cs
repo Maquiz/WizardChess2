@@ -8,7 +8,7 @@ using UnityEngine;
 
 /// <summary>
 /// Plays the real scenes from the command line and saves screenshots, so visual changes can be checked without opening the editor.
-/// Unity.exe -batchmode -projectPath ... -executeMethod PlaytestCapture.Run -captureDir DIR [-captureSize 1600x900] [-whiteElement 1] [-blackElement 4] [-tour match|hud|menu|castle|soak|takedowns|mate]
+/// Unity.exe -batchmode -projectPath ... -executeMethod PlaytestCapture.Run -captureDir DIR [-captureSize 1600x900] [-whiteElement 1] [-blackElement 4] [-mobile 1] [-tour match|hud|menu|castle|soak|takedowns|mate|shapes]
 /// Exits 0 on success, 1 when any exception was logged. Never saves a scene.
 /// </summary>
 public static class PlaytestCapture
@@ -71,14 +71,14 @@ public static class PlaytestCapture
             d.SetElement(ChessConstants.WHITE, i, white == 9 ? i % 5 + 1 : white);
             d.SetElement(ChessConstants.BLACK, i, black == 9 ? (i + 2) % 5 + 1 : black);
         }
-        UIKit.PortraitOverride = Portrait();
+        string[] wh = Arg("-captureSize", "1600x900").Split('x'); UIKit.ScreenOverride = new Vector2(int.Parse(wh[0]), int.Parse(wh[1]));
+        PlatformDetector.SetMobileInEditor(Arg("-mobile", "0") == "1");
         if (Arg("-tour", "match") == "menu") return;
         MatchConfig.draftData = d;
         if (Arg("-tour", "match") == "soak") { MatchConfig.isAIMatch = true; MatchConfig.aiDifficulty = 2; MatchConfig.aiColor = ChessConstants.BLACK; }
         MatchConfig.useDeckSystem = true;
     }
 
-    private static bool Portrait() { string[] a = Arg("-captureSize", "1600x900").Split('x'); return int.Parse(a[1]) > int.Parse(a[0]); }
     private static string Decks { get { return Path.Combine(Application.persistentDataPath, "decks.json"); } }
     private static byte[] decksBefore;
 
@@ -95,9 +95,9 @@ public static class PlaytestCapture
             errors++;
             Debug.Log("[Playtest] PROBLEM " + m + "\n" + st);
         };
-        deadline = EditorApplication.timeSinceStartup + 150;
+        deadline = EditorApplication.timeSinceStartup + 200;
         string tour = Arg("-tour", "match");
-        script = tour == "menu" ? MenuTour() : tour == "hud" ? HudTour() : tour == "castle" ? CastleTour() : tour == "soak" ? SoakTour() : tour == "takedowns" ? TakedownTour() : tour == "mate" ? MateTour() : Script();
+        script = tour == "menu" ? MenuTour() : tour == "hud" ? HudTour() : tour == "castle" ? CastleTour() : tour == "soak" ? SoakTour() : tour == "takedowns" ? TakedownTour() : tour == "mate" ? MateTour() : tour == "shapes" ? ShapesTour() : Script();
         EditorApplication.update += Tick;
     }
 
@@ -212,6 +212,53 @@ public static class PlaytestCapture
         float[] when = { .7f, .16f, .2f, .3f, .45f };
         for (int i = 0; i < when.Length; i++) { yield return when[i]; Shot("t" + (i + 1)); }
         yield return 1.5f; Expect(UnityEngine.Object.FindObjectsByType<ElementalTakedown>(FindObjectsSortMode.None).Length == 0, "every takedown cleans up after itself");
+    }
+
+    private static readonly (string, int, int, bool)[] Shapes = {
+        ("phone_tall", 1080, 2400, true), ("phone_short", 1080, 1920, true), ("tablet_tall", 1536, 2048, true), ("tablet_wide", 2048, 1536, true),
+        ("phone_wide", 2400, 1080, true), ("desktop", 1920, 1080, false), ("ultrawide", 2560, 1080, false), ("superwide", 3840, 1080, false) };
+
+    private static void Become((string, int, int, bool) s) { width = s.Item2; height = s.Item3; UIKit.ScreenOverride = new Vector2(width, height); if (PlatformDetector.IsMobile != s.Item4) PlatformDetector.SetMobileInEditor(s.Item4); }
+
+    /// <summary>Every main screen on eight screen shapes, including turning the device in the middle of a match.</summary>
+    private static IEnumerator ShapesTour()
+    {
+        GameMaster gm = UnityEngine.Object.FindFirstObjectByType<GameMaster>();
+        while (!gm.isSetupComplete) yield return .1f;
+        yield return Play(gm, 4, 6, 4, 4, "x"); pending.Clear(); yield return Play(gm, 5, 1, 5, 2, "x"); pending.Clear();
+        GameLogUI.LogPieceMove(0, ChessConstants.WHITE, gm.boardState.GetPieceAt(4, 4), 4, 4);
+        foreach (var s in Shapes)
+        {
+            Become(s); gm.GetComponent<HudLayout>().Rebuild(); yield return .25f;
+            PieceMove q = gm.boardState.GetPieceAt(4, 7); gm.selectPiece(q.transform, q); q.showMovesHelper(); yield return .3f;
+            Expect(Find("CastButton") != null && Find("PauseMenuButton") != null, s.Item1 + " has its match controls"); BoardVisible(s.Item1); Shot("b_" + s.Item1);
+            q.hideMovesHelper(); gm.deSelectPiece();
+            Click("PauseMenuButton"); yield return .1f; Shot("p_" + s.Item1); Click("ResumeButton"); yield return .1f;
+        }
+        MatchConfig.Clear();
+        foreach (var s in Shapes)
+        {
+            Become(s); UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu"); yield return .5f; Shot("m1_" + s.Item1);
+            Click("PlaymatchButton"); yield return .15f; Click("Deck_0"); Click("Deck_1"); yield return .1f; Shot("m2_" + s.Item1); Reachable("StartMatch", s.Item1); Click("BackButton"); yield return .1f;
+            Click("ManagedecksButton"); yield return .15f; Shot("m3_" + s.Item1); Click("BackButton"); yield return .1f;
+            Click("ExaminepiecesButton"); yield return .15f; Shot("m4_" + s.Item1); Click("BackButton"); yield return .1f;
+            Click("SettingsButton"); yield return .1f; Shot("m5_" + s.Item1); Click("BackButton"); yield return .1f;
+        }
+    }
+
+    /// <summary>The main button of a page must be visible without scrolling.</summary>
+    private static void Reachable(string button, string shape)
+    {
+        UnityEngine.UI.Button b = Find(button); Vector3[] c = new Vector3[4], v = new Vector3[4]; ((RectTransform)b.transform).GetWorldCorners(c);
+        ((RectTransform)b.GetComponentInParent<UnityEngine.UI.ScrollRect>().viewport).GetWorldCorners(v); Expect(c[0].y >= v[0].y - 2, shape + " shows " + button + " without scrolling");
+    }
+
+    /// <summary>The whole board must be in view and clear of the panels.</summary>
+    private static void BoardVisible(string shape)
+    {
+        Camera c = Camera.main; float keep = c.aspect; c.aspect = (float)width / height; bool ok = true;
+        for (int i = 0; i < 4; i++) { Vector3 v = c.WorldToViewportPoint(new Vector3((i & 1) == 0 ? -.5f : 7.5f, .5f, (i & 2) == 0 ? -.5f : 7.5f)); if (v.x < 0 || v.x > 1 || v.y < 0 || v.y > 1 || v.z < 0) ok = false; }
+        c.aspect = keep; c.ResetAspect(); Expect(ok, shape + " shows the whole board");
     }
 
     /// <summary>Scholar's mate, so check, capture and checkmate all come from real moves.</summary>
@@ -363,6 +410,25 @@ public static class PlaytestCapture
     private static bool watching;
     private static void Watch() { while (pending.Count > 0 && Time.time >= pending.Peek().Item1) Shot(pending.Dequeue().Item2); }
 
+    /// <summary>Every button and text must be on screen, and buttons must not overlap. Catches layouts that break on unusual screen shapes.</summary>
+    private static void CheckLayout(string shot, Camera ui)
+    {
+        List<(string, Rect)> buttons = new List<(string, Rect)>(); bool dialog = false;
+        foreach (Transform t in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)) if (t.name.EndsWith("Overlay") && t.gameObject.activeInHierarchy) dialog = true;
+        foreach (UnityEngine.UI.Graphic g in UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Graphic>(FindObjectsSortMode.None))
+        {
+            bool button = g.GetComponent<UnityEngine.UI.Button>() != null; UnityEngine.UI.Text text = g as UnityEngine.UI.Text;
+            if (!g.isActiveAndEnabled || g.canvas == null || g.canvas.worldCamera != ui || (!button && (text == null || text.text.Length == 0)) || g.name == "BigWord") continue;
+            Vector3[] c = new Vector3[4]; g.rectTransform.GetWorldCorners(c); Vector2 a = ui.WorldToViewportPoint(c[0]), b = ui.WorldToViewportPoint(c[2]); Rect r = Rect.MinMaxRect(a.x, a.y, b.x, b.y);
+            string who = shot + ": " + g.name + (text != null ? " \"" + text.text.Substring(0, Math.Min(24, text.text.Length)) + "\"" : "");
+            bool scrolls = g.GetComponentInParent<UnityEngine.UI.ScrollRect>() != null;
+            if (r.xMin < -.001f || r.xMax > 1.001f || (!scrolls && (r.yMin < -.001f || r.yMax > 1.001f))) Expect(false, who + " is off screen " + r);
+            if (text != null && text.transform.parent.GetComponent<UnityEngine.UI.Button>() != null && text.preferredWidth > g.rectTransform.rect.width * Mathf.Max(1, Mathf.Floor(g.rectTransform.rect.height / text.fontSize)) * 1.25f + 3) Expect(false, who + " does not fit its button");
+            if (button && !scrolls) foreach ((string n, Rect o) in buttons) if (!dialog && o.Overlaps(r)) Expect(false, who + " overlaps " + n);
+            if (button && !scrolls) buttons.Add((g.name, r));
+        }
+    }
+
     // CanvasScaler only reacts once a frame; switching it off and on applies the new size at once
     private static void Rescale(Canvas c)
     {
@@ -390,7 +456,9 @@ public static class PlaytestCapture
             Rescale(c);
         }
         foreach (Camera c in cams) c.Render();
-        for (int i = 0; i < 3; i++) Canvas.ForceUpdateCanvases();
+        foreach (Canvas c in moved) foreach (UnityEngine.UI.Text t in c.GetComponentsInChildren<UnityEngine.UI.Text>()) t.SetAllDirty(); // redraw letters at the capture size
+        for (int i = 0; i < 3; i++) { foreach (FrameLimiter l in UnityEngine.Object.FindObjectsByType<FrameLimiter>(FindObjectsSortMode.None)) l.Apply(); Canvas.ForceUpdateCanvases(); }
+        CheckLayout(name, ui);
         ui.Render();
         RenderTexture.active = rt;
         Texture2D tex = new Texture2D(width, height, TextureFormat.RGB24, false);

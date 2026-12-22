@@ -21,7 +21,7 @@ public class DeckSelectPanel : MonoBehaviour
     {
         deckData = data; pick[0] = pick[1] = -1; turn = 0;
         if (page != null) Destroy(page);
-        RectTransform c = MainMenuUI.Page(transform, "Play match", () => menuUI.ReturnFromDeckSelect()); page = c.parent.gameObject;
+        RectTransform c = MainMenuUI.Page(transform, "Play match", () => menuUI.ReturnFromDeckSelect()); page = UIKit.PageRoot(c);
         UIKit.Column(c, 20);
         RectTransform row = UIKit.Item(c, "Sides", 88); UIKit.Row(row, 16).childForceExpandWidth = true;
         for (int i = 0; i < 2; i++) { int s = i; sides[i] = UIKit.Button(row, i == 0 ? "White" : "Black", "", ButtonStyle.Plain, () => { turn = s; Refresh(); }, 0, 31, 88); UIKit.Size(sides[i], 88, -1, 1); }

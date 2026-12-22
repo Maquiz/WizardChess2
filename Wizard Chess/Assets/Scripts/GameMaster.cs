@@ -236,6 +236,7 @@ public class GameMaster : MonoBehaviour
         this.gameObject.AddComponent<SelectedPieceUI>();
         this.gameObject.AddComponent<GameOverUI>();
         this.gameObject.AddComponent<KingDrama>();
+        this.gameObject.AddComponent<HudLayout>();
 
         // In-game pause menu
         inGameMenuUI = this.gameObject.AddComponent<InGameMenuUI>();

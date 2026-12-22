@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 /// Accessible via Escape key (desktop), on-screen button, or back gesture (mobile).
 /// Blocks board input while open. Attached to GameMaster object.
 /// </summary>
-public class InGameMenuUI : MonoBehaviour
+public class InGameMenuUI : MonoBehaviour, IHudPart
 {
     public bool IsMenuOpen { get; private set; }
     private bool isConfirmOpen;
@@ -30,7 +30,6 @@ public class InGameMenuUI : MonoBehaviour
     void Start()
     {
         gm = GetComponent<GameMaster>();
-        canvas = UIKit.Hud;
 
         // Subscribe to input service menu toggle
         inputService = InputServiceLocator.Current;
@@ -39,16 +38,19 @@ public class InGameMenuUI : MonoBehaviour
             inputService.OnMenuToggle += OnMenuToggleRequested;
         }
 
-        if (canvas != null)
-        {
-            CreateMenuButton();
-            CreateMenuOverlay();
-            CreateConfirmDialog();
-            CreateDrawOfferPopup();
+        BuildHud();
+    }
 
-            settingsUI = gameObject.AddComponent<SettingsUI>();
-            settingsUI.Init(canvas, OnSettingsClose);
-        }
+    public void BuildHud()
+    {
+        canvas = UIKit.Hud;
+        CreateMenuButton();
+        CreateMenuOverlay();
+        CreateConfirmDialog();
+        CreateDrawOfferPopup();
+        if (isDrawOfferReceived) drawOfferOverlay.SetActive(true);
+        if (settingsUI == null) settingsUI = gameObject.AddComponent<SettingsUI>();
+        settingsUI.Init(canvas, OnSettingsClose);
     }
 
     void OnDestroy()

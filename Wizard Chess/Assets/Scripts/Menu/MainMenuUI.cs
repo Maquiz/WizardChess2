@@ -19,8 +19,17 @@ public class MainMenuUI : MonoBehaviour
     private Button firstButton;
     private DeckSaveData deckData;
 
+    private bool builtPortrait;
+
+    void Update()
+    {
+        // Turning a phone needs a different arrangement of every screen
+        if (canvas != null && UIKit.Portrait != builtPortrait) UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+    }
+
     void Start()
     {
+        builtPortrait = UIKit.Portrait; ScreenOrientationLock.Initialize();
         deckData = DeckPersistence.Load();
         canvas = UIKit.NewCanvas("MenuCanvas", 100);
         CreateBackdrop();
@@ -94,14 +103,15 @@ public class MainMenuUI : MonoBehaviour
     /// <summary>Page frame shared by every screen but the title: heading, Back button, and the content area it returns.</summary>
     public static RectTransform Page(Transform parent, string heading, UnityEngine.Events.UnityAction onBack)
     {
-        RectTransform page = UIKit.Fill(parent, "Page");
-        float side = UIKit.Portrait ? 48 : 110;
-        Text h = UIKit.Label(page, "Heading", heading, UIKit.Portrait ? 48 : 60, UIKit.Gold, TextAnchor.MiddleLeft, false, true);
-        RectTransform hr = (RectTransform)h.transform; hr.anchorMin = new Vector2(0, 1); hr.anchorMax = Vector2.one; hr.pivot = new Vector2(.5f, 1); hr.offsetMin = new Vector2(side, -140); hr.offsetMax = new Vector2(-side - 200, -44);
+        RectTransform page = UIKit.Fill(UIKit.SafePage(parent), "Page"); page.gameObject.AddComponent<FrameLimiter>().maxAspect = 1.95f;
+        float side = UIKit.Portrait ? 28 : UIKit.Compact ? 60 : 110;
+        float lift = UIKit.Compact ? 34 : 0; // a sideways phone has no height to spare
+        Text h = UIKit.Label(page, "Heading", heading, UIKit.Portrait ? 48 : UIKit.Compact ? 50 : 60, UIKit.Gold, TextAnchor.MiddleLeft, false, true);
+        RectTransform hr = (RectTransform)h.transform; hr.anchorMin = new Vector2(0, 1); hr.anchorMax = Vector2.one; hr.pivot = new Vector2(.5f, 1); hr.offsetMin = new Vector2(side, -140 + lift); hr.offsetMax = new Vector2(-side - 200, -44 + lift);
         h.resizeTextForBestFit = true; h.resizeTextMaxSize = h.fontSize; h.resizeTextMinSize = 28;
         Button b = UIKit.Button(page, "BackButton", "Back", ButtonStyle.Plain, onBack);
-        RectTransform r = (RectTransform)b.transform; r.anchorMin = r.anchorMax = r.pivot = Vector2.one; r.anchoredPosition = new Vector2(-side, -58); r.sizeDelta = new Vector2(170, 66);
-        return UIKit.Fill(page, "Content", side, 48, side, 164);
+        RectTransform r = (RectTransform)b.transform; r.anchorMin = r.anchorMax = r.pivot = Vector2.one; r.anchoredPosition = new Vector2(-side, -58 + lift); r.sizeDelta = new Vector2(170, 66);
+        return UIKit.ScrollArea(UIKit.Fill(page, "Area", side, UIKit.Compact ? 14 : 40, side, UIKit.Compact ? 112 : 164));
     }
 
     private void CreateBackdrop()
@@ -109,7 +119,7 @@ public class MainMenuUI : MonoBehaviour
         RectTransform r = UIKit.Fill(canvas.transform, "Backdrop");
         Image i = r.gameObject.AddComponent<Image>(); i.sprite = UIKit.LoadSprite("Elemental/UI/menu"); i.color = i.sprite != null ? Color.white : new Color(.05f, .03f, .1f);
         AspectRatioFitter f = r.gameObject.AddComponent<AspectRatioFitter>(); f.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent; f.aspectRatio = 16f / 9f;
-        if (UIKit.Portrait) r.pivot = new Vector2(.72f, .5f); // keep the king and knight in frame on tall screens
+        r.pivot = UIKit.Portrait ? new Vector2(.72f, .5f) : new Vector2(.5f, .66f); // keep the king and knight in frame on tall and on very wide screens
         shade = UIKit.Fill(canvas.transform, "Shade").gameObject.AddComponent<Image>(); shade.color = new Color(.028f, .016f, .062f, .86f); shade.raycastTarget = false;
     }
 
@@ -120,13 +130,21 @@ public class MainMenuUI : MonoBehaviour
         RectTransform band = tall ? UIKit.Fill(p, "Band") : UIKit.Rect(p, "Band", Vector2.zero, new Vector2(.52f, 1), new Vector2(0, .5f), Vector2.zero, Vector2.zero);
         Image dark = band.gameObject.AddComponent<Image>(); dark.color = new Color(.028f, .016f, .062f, tall ? .42f : .94f); dark.raycastTarget = false; if (!tall) dark.sprite = UIKit.FadeRight;
 
-        RectTransform col = tall ? UIKit.Rect(p, "Menu", new Vector2(.5f, 0), new Vector2(.5f, 1), new Vector2(.5f, .5f), Vector2.zero, new Vector2(760, -120))
-            : UIKit.Rect(p, "Menu", Vector2.zero, new Vector2(0, 1), new Vector2(0, .5f), new Vector2(104, 0), new Vector2(486, -90));
-        UIKit.Column(col, 13, 0, TextAnchor.MiddleLeft);
-        Glow(UIKit.Label(col, "TitleA", "Wizard", tall ? 124 : 104, new Color(1f, .914f, .72f), TextAnchor.MiddleLeft, false, true), UIKit.FireEdge);
-        Text b = UIKit.Label(col, "TitleB", "Chess", tall ? 124 : 104, new Color(.89f, .97f, 1f), TextAnchor.MiddleLeft, false, true); Glow(b, new Color(.2f, .55f, 1f));
+        bool compact = UIKit.Compact;
+        RectTransform safe = UIKit.SafePage(p);
+        RectTransform col = tall ? UIKit.Rect(safe, "Menu", new Vector2(.5f, 0), new Vector2(.5f, 1), new Vector2(.5f, .5f), Vector2.zero, new Vector2(760, -120))
+            : UIKit.Rect(safe, "Menu", Vector2.zero, new Vector2(0, 1), new Vector2(0, .5f), new Vector2(compact ? 70 : 104, 0), new Vector2(compact ? 640 : 486, compact ? -40 : -90));
+        UIKit.Column(col, compact ? 10 : 13, 0, TextAnchor.MiddleLeft);
+        int big = tall ? 124 : compact ? 78 : 104;
+        Glow(UIKit.Label(col, "TitleA", compact ? "Wizard Chess" : "Wizard", big, new Color(1f, .914f, .72f), TextAnchor.MiddleLeft, false, true), UIKit.FireEdge);
+        if (!compact) Glow(UIKit.Label(col, "TitleB", "Chess", big, new Color(.89f, .97f, 1f), TextAnchor.MiddleLeft, false, true), new Color(.2f, .55f, 1f));
         UIKit.Label(col, "Tagline", "Choose your elements", 34, UIKit.Ink);
         UIKit.Item(col, "Gap", 6);
+        if (compact)
+        {
+            RectTransform g = UIKit.Item(col, "Buttons"); GridLayoutGroup two = g.gameObject.AddComponent<GridLayoutGroup>();
+            two.constraint = GridLayoutGroup.Constraint.FixedColumnCount; two.constraintCount = 2; two.cellSize = new Vector2(313, 96); two.spacing = new Vector2(14, 14); col = g;
+        }
         firstButton = Entry(col, "Play match", ButtonStyle.Primary, ShowDeckSelectPanel, ChessConstants.ELEMENT_FIRE);
         Entry(col, "Play vs AI", ButtonStyle.Plain, ShowAIMatchPanel, ChessConstants.ELEMENT_LIGHTNING);
         Entry(col, "Play online", ButtonStyle.Cool, ShowOnlineMatchPanel, ChessConstants.ELEMENT_ICE);
@@ -163,7 +181,7 @@ public class MainMenuUI : MonoBehaviour
     {
         RectTransform root = UIKit.Fill(canvas.transform, "HowToPlayPanel"); howToPlayPanel = root.gameObject;
         RectTransform area = Page(root, "How to play", ReturnFromHowToPlay);
-        ScrollRect sr; RectTransform c = UIKit.Scroll(area, 26, 8, out sr);
+        RectTransform c = area; UIKit.Column(c, 26, 8);
         bool touch = PlatformDetector.IsMobile;
         Section(c, "Chess with elemental powers", "Normal chess rules, and checkmate still wins. Every piece also carries an element that gives it one passive and one active ability.");
         Section(c, "Build an army", "In Manage decks, give each of your 16 pieces an element. Mix them however you like and save up to nine decks.");

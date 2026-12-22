@@ -5,7 +5,7 @@ using UnityEngine.UI;
 /// Mouse-over tooltip that shows piece name, element, and ability info.
 /// Attach to the GameMaster GameObject. Creates its own UI elements at runtime.
 /// </summary>
-public class PieceTooltipUI : MonoBehaviour
+public class PieceTooltipUI : MonoBehaviour, IHudPart
 {
     private GameMaster gm;
     private GameObject tooltipPanel;
@@ -25,14 +25,12 @@ public class PieceTooltipUI : MonoBehaviour
     void Start()
     {
         gm = GetComponent<GameMaster>();
-        canvas = UIKit.Hud;
         inputService = InputServiceLocator.Current;
         LoadPieceSprites();
-        if (canvas != null)
-        {
-            CreateTooltipUI();
-        }
+        BuildHud();
     }
+
+    public void BuildHud() { canvas = UIKit.Hud; lastHoveredPiece = null; CreateTooltipUI(); }
 
     private void LoadPieceSprites()
     {

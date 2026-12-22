@@ -8,7 +8,7 @@ public enum ButtonStyle { Plain, Primary, Cool, Danger }
 
 /// <summary>
 /// The one place UI gets its look from: fonts, colours, panels, buttons and text. Every screen is built with these helpers.
-/// Sizes are in units of a 1920x1080 screen (1080x1920 in portrait).
+/// Sizes are in units of a 1920x1080 screen (960x1706 in portrait menus, 860x1528 in portrait matches).
 /// </summary>
 public static class UIKit
 {
@@ -29,9 +29,16 @@ public static class UIKit
     private static readonly Sprite[] pieceIcons = new Sprite[7];
     private static Canvas hud;
 
-    /// <summary>Lets the playtest tool check portrait layouts without a portrait screen. Null in normal play.</summary>
-    public static bool? PortraitOverride;
-    public static bool Portrait { get { return PortraitOverride ?? Screen.height > Screen.width; } }
+    /// <summary>Lets the playtest tool check any screen shape. Null in normal play.</summary>
+    public static Vector2? ScreenOverride;
+    public static Vector2 ScreenSize { get { return ScreenOverride ?? new Vector2(Screen.width, Screen.height); } }
+    public static float Aspect { get { Vector2 s = ScreenSize; return s.x / Mathf.Max(1f, s.y); } }
+    public const float HudPortraitWidth = 860f;
+    public static bool Portrait { get { return Aspect < 1f; } }
+
+    /// <summary>A phone held sideways: little height, so text is larger and long screens scroll.</summary>
+    public static bool Compact { get { return PlatformDetector.IsMobile && Aspect > 1.5f; } }
+
     public static Font TitleFont { get { return title != null ? title : title = LoadFont("CinzelDecorative-Black"); } }
     public static Font BodyFont { get { return body != null ? body : body = LoadFont("AlegreyaSans-Medium"); } }
     public static Font BoldFont { get { return bold != null ? bold : bold = LoadFont("AlegreyaSans-Bold"); } }
@@ -75,8 +82,9 @@ public static class UIKit
         CanvasScaler s = canvas.GetComponent<CanvasScaler>();
         if (s == null) s = canvas.gameObject.AddComponent<CanvasScaler>();
         s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        s.referenceResolution = Portrait ? new Vector2(1080, 1920) : new Vector2(1920, 1080);
-        s.matchWidthOrHeight = .5f;
+        // Expand keeps every layout at least this large in both directions, whatever the screen shape
+        s.referenceResolution = Portrait ? (canvas.name == "HudCanvas" ? new Vector2(HudPortraitWidth, 1528) : new Vector2(960, 1706)) : Compact ? new Vector2(1480, 832) : new Vector2(1920, 1080);
+        s.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
     }
 
     public static Canvas NewCanvas(string name, int order)
@@ -94,14 +102,18 @@ public static class UIKit
     /// <summary>The canvas for everything on screen during a match. Created on first use in each scene.</summary>
     public static Canvas Hud { get { return hud != null ? hud : hud = NewCanvas("HudCanvas", 50); } }
 
+    /// <summary>Throw the match canvas away; it is created afresh on next use.</summary>
+    public static void DropHud() { if (hud != null) Object.DestroyImmediate(hud.gameObject); hud = null; }
+
     /// <summary>Parent for match UI, kept clear of notches and rounded corners.</summary>
     public static RectTransform HudRoot
     {
         get
         {
-            Transform t = Hud.transform.Find("SafeArea");
+            Transform t = Hud.transform.Find("SafeArea/Frame");
             if (t != null) return (RectTransform)t;
-            RectTransform r = Fill(Hud.transform, "SafeArea"); r.gameObject.AddComponent<SafeAreaHandler>(); return r;
+            RectTransform safe = Fill(Hud.transform, "SafeArea"); safe.gameObject.AddComponent<SafeAreaHandler>();
+            RectTransform r = Fill(safe, "Frame"); r.gameObject.AddComponent<FrameLimiter>(); return r;
         }
     }
 
@@ -112,6 +124,16 @@ public static class UIKit
         var hits = new System.Collections.Generic.List<RaycastResult>();
         hud.GetComponent<GraphicRaycaster>().Raycast(new PointerEventData(EventSystem.current) { position = screen }, hits);
         return hits.Count > 0;
+    }
+
+    /// <summary>Child of a full-screen menu page that stays clear of notches.</summary>
+    public static RectTransform SafePage(Transform parent) { RectTransform r = Fill(parent, "Safe"); r.gameObject.AddComponent<SafeAreaHandler>(); return r; }
+
+    /// <summary>The object to destroy to remove a page made with MainMenuUI.Page.</summary>
+    public static GameObject PageRoot(Transform content)
+    {
+        while (content.name != "Safe") content = content.parent;
+        return content.gameObject;
     }
 
     // ---------- layout ----------
@@ -222,7 +244,7 @@ public static class UIKit
         if (onClick != null) b.onClick.AddListener(onClick);
         HorizontalLayoutGroup g = Row(r, 14, 0, TextAnchor.MiddleCenter); g.padding = new RectOffset(22, 22, 4, 4);
         if (element > 0) Icon(r, ElementIcon(element), size * 1.05f, ElementalStyle.UIColor(element));
-        Label(r, "Label", label, size, Ink, TextAnchor.MiddleCenter, true);
+        Label(r, "Label", label, size, Ink, TextAnchor.MiddleCenter, true).horizontalOverflow = HorizontalWrapMode.Overflow;
         return b;
     }
 
@@ -268,11 +290,20 @@ public static class UIKit
         return c;
     }
 
+    /// <summary>Scrolling area whose content the caller lays out. Scrolls only when the content is taller than the screen.</summary>
+    public static RectTransform ScrollArea(RectTransform area)
+    {
+        ScrollRect s = area.gameObject.AddComponent<ScrollRect>(); s.horizontal = false; s.movementType = ScrollRect.MovementType.Clamped; s.scrollSensitivity = 40;
+        RectTransform view = Fill(area, "View"); view.gameObject.AddComponent<RectMask2D>().padding = new Vector4(-8, -8, -8, -8); view.gameObject.AddComponent<Image>().color = Color.clear;
+        RectTransform c = Rect(view, "Content", new Vector2(0, 1), Vector2.one, new Vector2(.5f, 1), Vector2.zero, Vector2.zero); FitHeight(c);
+        s.viewport = view; s.content = c; return c;
+    }
+
     /// <summary>Dimmed full screen with a centred panel. Returns the panel's column; the overlay itself is its parent.</summary>
     public static RectTransform Dialog(Transform parent, string name, string heading, float width, Color edgeColor)
     {
         RectTransform o = Fill(parent, name); o.gameObject.AddComponent<Image>().color = new Color(.02f, .01f, .05f, .72f);
-        RectTransform p = Pin(o, "Panel", new Vector2(.5f, .5f), Vector2.zero, new Vector2(width, 100)); Panel(p, edgeColor, 1f);
+        RectTransform p = Pin(o, "Panel", new Vector2(.5f, .5f), Vector2.zero, new Vector2(Mathf.Min(width, Portrait ? 800 : 1400), 100)); Panel(p, edgeColor, 1f);
         Column(p, 16, 40, TextAnchor.UpperCenter); FitHeight(p);
         if (!string.IsNullOrEmpty(heading)) Label(p, "Heading", heading, 46, Gold, TextAnchor.MiddleCenter, false, true);
         return p;

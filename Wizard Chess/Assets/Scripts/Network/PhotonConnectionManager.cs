@@ -9,6 +9,9 @@ using UnityEngine;
 /// </summary>
 public class PhotonConnectionManager : MonoBehaviourPunCallbacks
 {
+/// <summary>Raise this whenever rules or network messages change, so older builds are not matched with newer ones.</summary>
+    private const string RulesVersion = "2";
+
     public static PhotonConnectionManager Instance { get; private set; }
 
     public enum ConnectionState
@@ -57,6 +60,7 @@ public class PhotonConnectionManager : MonoBehaviourPunCallbacks
         intentionalDisconnect = false;
         PhotonNetwork.NickName = "Player_" + UnityEngine.Random.Range(1000, 9999);
         PhotonNetwork.ConnectUsingSettings();
+        PhotonNetwork.GameVersion = RulesVersion; // only match players whose game follows the same rules
         Debug.Log("[Photon] Connecting to Photon...");
     }
 

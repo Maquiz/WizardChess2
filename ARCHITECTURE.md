@@ -1229,9 +1229,17 @@ and times the blow to its landing. **Turns wait for `GameMaster.BoardBusy`** (mo
 | `TurnBannerUI` | Turn, check, ability help; `TurnBannerUI.Notice(text)` for short messages. Replaces `CheckBannerUI` and `AbilityModeUI` |
 | `SelectedPieceUI` | Selected piece, abilities and Cast button, mouse and touch. Replaces `MobileAbilityButton` |
 
+| `HudLayout` / `IHudPart` | Rebuilds the match HUD when a device is turned. Match UI components build in `BuildHud()` |
+| `FrameLimiter` | Keeps panels and pages near the centre on ultrawide screens |
+
+**Screen shapes:** portrait, `UIKit.Compact` (phone held sideways) and landscape up to 32:9. Canvases use Expand scaling. `CameraMove` fits the board into the area the panels
+leave free (`FreeArea`); change it together with HUD sizes. The `shapes` playtest tour checks eight screen shapes for controls that are off screen or overlap.
+**Phones** use `ElementalWorld.Lite`: `ELEMENTAL_LITE` shader variants, `Elemental/IceLite`, fewer particles.
+**Online:** raise `PhotonConnectionManager.RulesVersion` when rules or messages change, so different versions are not matched.
+
 **Castling** works from wherever the king starts (`PieceMove.CanCastleToward`): in the Board scene kings stand on column 3 and queens on column 4.
 **Square names** (`GameLogUI.SquareName`) are standard notation: column 7 is file A, row 7 is rank 1.
-**Playtests:** `PlaytestCapture` has tours `match`, `hud`, `menu`, `castle`, `soak` (long AI match), `takedowns` and `mate`.
+**Playtests:** `PlaytestCapture` has tours `match`, `hud`, `menu`, `castle`, `soak` (long AI match), `takedowns`, `mate` and `shapes`.
 
 ### Editor Tools
 

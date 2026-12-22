@@ -9,6 +9,7 @@ Shader "Elemental/Ice"
         CGPROGRAM
         #pragma surface surf Standard fullforwardshadows addshadow vertex:vert
         #pragma target 3.5
+        #pragma multi_compile _ ELEMENTAL_LITE
         #include "ElementalNoise.cginc"
         sampler2D _IceGrab; float _Seed, _Frost, _Rim, _Boost, _Scale, _Dissolve, _OverGlow; float4 _EdgeCol, _Over, _Cut;
         struct Input { float3 op; float3 on; float3 viewDir; float4 grab; float3 vn; };

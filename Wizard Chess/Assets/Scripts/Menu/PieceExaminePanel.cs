@@ -27,7 +27,7 @@ public class PieceExaminePanel : MonoBehaviour
     {
         if (page != null) Destroy(page);
         bool tall = UIKit.Portrait;
-        RectTransform c = MainMenuUI.Page(transform, "Examine pieces", Back); page = c.parent.gameObject;
+        RectTransform c = MainMenuUI.Page(transform, "Examine pieces", Back); page = UIKit.PageRoot(c);
         UIKit.Column(c, 18);
         RectTransform a = UIKit.Item(c, "Tabs", 72); UIKit.Row(a, 12).childForceExpandWidth = true;
         for (int i = 0; i < 6; i++)
@@ -47,8 +47,7 @@ public class PieceExaminePanel : MonoBehaviour
         RectTransform k = UIKit.Item(c, "Cards"); cards = k.gameObject;
         if (tall) UIKit.Column(k, 18); else UIKit.Row(k, 18, 0, TextAnchor.UpperLeft).childForceExpandWidth = true;
         Card(k, "Passive. Always on.", out passiveName, out passiveText); Text foot; foot = Card(k, "Active. Takes your turn.", out activeName, out activeText); cooldown = foot;
-        RectTransform g = UIKit.Item(c, "Effects"); effects = g.gameObject; LayoutElement le = g.GetComponent<LayoutElement>(); le.flexibleHeight = 1; le.minHeight = 300; UIKit.Panel(g, UIKit.PlainEdge);
-        ScrollRect sr; RectTransform list = UIKit.Scroll(g, 16, 30, out sr);
+        RectTransform g = UIKit.Item(c, "Effects"); effects = g.gameObject; UIKit.Panel(g, UIKit.PlainEdge); RectTransform list = g; UIKit.Column(g, 14, 28);
         UIKit.Label(list, "H", "On squares", 34, UIKit.Gold, TextAnchor.MiddleLeft, true);
         foreach (SquareEffectType s in new[] { SquareEffectType.Fire, SquareEffectType.StoneWall, SquareEffectType.LightningField, SquareEffectType.Ice, SquareEffectType.ShadowVeil, SquareEffectType.ShadowDecoy })
             UIKit.Label(list, "E", "<color=#" + AbilityInfo.GetSquareEffectColor(s) + ">" + AbilityInfo.GetSquareEffectName(s) + "</color>  " + AbilityInfo.GetSquareEffectDescription(s), 27, UIKit.Ink);

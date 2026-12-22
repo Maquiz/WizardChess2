@@ -324,7 +324,7 @@ public class ElementalPieceVisual : MonoBehaviour
     private void Idle()
     {
         float rate = element == ChessConstants.ELEMENT_FIRE ? 34f : element == ChessConstants.ELEMENT_ICE ? 8f : element == ChessConstants.ELEMENT_EARTH ? 4f : element == ChessConstants.ELEMENT_SHADOW ? 34f : 0f;
-        idleAcc += rate * scale * Time.deltaTime; int n = (int)idleAcc; idleAcc -= n;
+        idleAcc += rate * scale * (ElementalWorld.Lite ? .5f : 1f) * Time.deltaTime; int n = (int)idleAcc; idleAcc -= n;
         Camera cam = Camera.main; if (cam == null) return;
         Vector3 back = cam.transform.forward; back.y = 0; back = back.sqrMagnitude < .01f ? cam.transform.up : back.normalized; // away from the viewer
         Vector3 side = Vector3.Cross(Vector3.up, back), p = Foot + Vector3.up * Mathf.Max(0, offset.y);

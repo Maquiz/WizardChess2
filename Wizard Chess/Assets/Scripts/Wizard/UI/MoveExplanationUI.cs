@@ -5,7 +5,7 @@ using UnityEngine.UI;
 /// UI component that displays explanations for why moves are invalid.
 /// Shows a tooltip when hovering over squares that the selected piece cannot move to.
 /// </summary>
-public class MoveExplanationUI : MonoBehaviour
+public class MoveExplanationUI : MonoBehaviour, IHudPart
 {
     // UI References (created dynamically if not assigned)
     private GameObject tooltipPanel;
@@ -31,9 +31,10 @@ public class MoveExplanationUI : MonoBehaviour
         }
         inputService = InputServiceLocator.Current;
 
-        CreateTooltipUI();
-        HideTooltip();
+        BuildHud();
     }
+
+    public void BuildHud() { CreateTooltipUI(); HideTooltip(); }
 
     void Update()
     {

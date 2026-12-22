@@ -4,7 +4,7 @@ using UnityEngine.UI;
 /// <summary>
 /// Panel for the selected piece: its element, both abilities, and the Cast button with its recharge state. Works by mouse and touch.
 /// </summary>
-public class SelectedPieceUI : MonoBehaviour
+public class SelectedPieceUI : MonoBehaviour, IHudPart
 {
     private GameMaster gm;
     private RectTransform panel;
@@ -17,7 +17,12 @@ public class SelectedPieceUI : MonoBehaviour
 
     void Start()
     {
-        gm = GetComponent<GameMaster>();
+        gm = GetComponent<GameMaster>(); BuildHud();
+    }
+
+    public void BuildHud()
+    {
+        shown = null;
         bool tall = UIKit.Portrait;
         panel = tall ? UIKit.Rect(UIKit.HudRoot, "SelectedPiece", Vector2.zero, new Vector2(1, 0), new Vector2(.5f, 0), new Vector2(0, 150), new Vector2(-56, 100))
             : UIKit.Pin(UIKit.HudRoot, "SelectedPiece", new Vector2(1, 1), new Vector2(-28, -28), new Vector2(430, 100));
@@ -34,7 +39,11 @@ public class SelectedPieceUI : MonoBehaviour
     {
         PieceMove p = gm != null && gm.isPieceSelected && !gm.IsGameOver ? gm.selectedPiece : null;
         bool show = p != null && p.elementalPiece != null;
-        if (panel.gameObject.activeSelf != show) panel.gameObject.SetActive(show);
+        if (panel.gameObject.activeSelf != show)
+        {
+            panel.gameObject.SetActive(show);
+            if (show && UIKit.Portrait) GameLogUI.Collapse(); // both live at the bottom of a tall screen
+        }
         if (!show) { shown = null; return; }
 
         ElementalPiece e = p.elementalPiece;

@@ -4,7 +4,7 @@ using UnityEngine.UI;
 /// <summary>
 /// Top-left banner: whose turn it is, check warnings, ability targeting help, and short notices such as "That knight is frozen".
 /// </summary>
-public class TurnBannerUI : MonoBehaviour
+public class TurnBannerUI : MonoBehaviour, IHudPart
 {
     private static TurnBannerUI instance;
 
@@ -24,13 +24,17 @@ public class TurnBannerUI : MonoBehaviour
 
     void Start()
     {
-        instance = this; gm = GetComponent<GameMaster>();
+        instance = this; gm = GetComponent<GameMaster>(); BuildHud();
+    }
+
+    public void BuildHud()
+    {
         bool tall = UIKit.Portrait;
-        panel = UIKit.Pin(UIKit.HudRoot, "TurnBanner", new Vector2(0, 1), new Vector2(28, -28), new Vector2(tall ? 600 : 520, 100));
+        panel = UIKit.Pin(UIKit.HudRoot, "TurnBanner", new Vector2(0, 1), new Vector2(28, -28), new Vector2(tall ? 600 : UIKit.Compact ? 372 : 520, 100));
         UIKit.Panel(panel, UIKit.PlainEdge).raycastTarget = false; edge = panel.Find("Edge").GetComponent<Image>();
-        UIKit.Column(panel, 2, 20); UIKit.FitHeight(panel);
-        heading = UIKit.Label(panel, "Heading", "", 38, UIKit.Gold, TextAnchor.MiddleLeft, false, true);
-        detail = UIKit.Label(panel, "Detail", "", 26, UIKit.Ink);
+        UIKit.Column(panel, 2, UIKit.Compact ? 14 : 20); UIKit.FitHeight(panel);
+        heading = UIKit.Label(panel, "Heading", "", UIKit.Compact ? 29 : 38, UIKit.Gold, TextAnchor.MiddleLeft, false, true);
+        detail = UIKit.Label(panel, "Detail", "", UIKit.Compact ? 24 : 26, UIKit.Ink);
         panel.gameObject.SetActive(false);
     }
 

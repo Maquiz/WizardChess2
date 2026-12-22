@@ -97,7 +97,8 @@ public class OnlineMatchPanel : MonoBehaviour
     private void BuildUI()
     {
         if (page != null) Destroy(page);
-        RectTransform c = MainMenuUI.Page(transform, "Play online", OnBackClicked); page = c.parent.gameObject;
+        if (waitingOverlay != null) Destroy(waitingOverlay);
+        RectTransform c = MainMenuUI.Page(transform, "Play online", OnBackClicked); page = UIKit.PageRoot(c);
         UIKit.Column(c, 20);
         statusText = UIKit.Label(c, "Status", "", 28, UIKit.IceEdge); UIKit.Size(statusText, 38);
         UIKit.Label(c, "DeckLabel", "Your deck", 30, UIKit.Muted);
@@ -111,7 +112,7 @@ public class OnlineMatchPanel : MonoBehaviour
         joinRoomBtn = UIKit.Button(b, "JoinRoomBtn", "Join room", ButtonStyle.Plain, OnJoinRoomClicked, 0, 32, 76); UIKit.Size(joinRoomBtn, 76, -1, 1);
         SetMatchmakingInteractable(false);
 
-        RectTransform d = UIKit.Dialog(page.transform, "WaitingOverlay", null, 760, UIKit.IceEdge); waitingOverlay = d.parent.gameObject;
+        RectTransform d = UIKit.Dialog(transform, "WaitingOverlay", null, 760, UIKit.IceEdge); waitingOverlay = d.parent.gameObject;
         waitingText = UIKit.Label(d, "WaitingText", "", 36, UIKit.Ink, TextAnchor.MiddleCenter, true);
         UIKit.Button(d, "CancelBtn", "Cancel", ButtonStyle.Danger, OnCancelWaiting);
         waitingOverlay.SetActive(false);

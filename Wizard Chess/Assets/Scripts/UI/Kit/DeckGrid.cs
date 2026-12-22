@@ -14,14 +14,14 @@ public class DeckGrid
         RectTransform r = UIKit.Item(parent, "DeckGrid");
         GridLayoutGroup g = r.gameObject.AddComponent<GridLayoutGroup>();
         g.constraint = GridLayoutGroup.Constraint.FixedColumnCount; g.constraintCount = 3; g.spacing = new Vector2(16, 16);
-        g.cellSize = UIKit.Portrait ? new Vector2(300, 130) : new Vector2(400, 112); g.childAlignment = TextAnchor.UpperCenter;
+        g.cellSize = UIKit.Portrait ? new Vector2(290, 150) : new Vector2(400, UIKit.Compact ? 92 : 112); g.childAlignment = TextAnchor.UpperCenter;
         for (int i = 0; i < 9; i++)
         {
             int slot = i; DeckSlot d = decks.slots[i];
             RectTransform t = UIKit.Item(r, "Deck_" + i); t.gameObject.AddComponent<Image>(); UIKit.Tile(t);
             Button b = t.gameObject.AddComponent<Button>(); b.targetGraphic = t.GetComponent<Image>(); UIKit.Tint(b); tiles[i] = b;
             b.onClick.AddListener(() => { if (data.slots[slot].isEmpty) onEmpty(slot); else onPick(slot); });
-            UIKit.Column(t, 6, 14, TextAnchor.MiddleCenter);
+            UIKit.Column(t, UIKit.Compact ? 2 : 6, UIKit.Compact ? 8 : 14, TextAnchor.MiddleCenter);
             if (d.isEmpty) { UIKit.Label(t, "Name", "Empty slot " + (i + 1), 25, new Color(.8f, .75f, .88f, .55f), TextAnchor.MiddleCenter); continue; }
             Text name = UIKit.Label(t, "Name", Name(d, i), 28, UIKit.Ink, TextAnchor.MiddleCenter, true);
             name.horizontalOverflow = HorizontalWrapMode.Wrap; name.resizeTextForBestFit = true; name.resizeTextMaxSize = 28; name.resizeTextMinSize = 18; UIKit.Size(name, 34);

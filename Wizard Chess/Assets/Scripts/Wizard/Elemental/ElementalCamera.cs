@@ -34,7 +34,7 @@ public class ElementalCamera : MonoBehaviour
         mat.SetFloat("_Threshold", threshold); mat.SetFloat("_Strength", strength);
         int w = src.width / 2, h = src.height / 2, n = 0;
         RenderTexture last = src;
-        for (; n < chain.Length && w > 8 && h > 8; n++, w /= 2, h /= 2)
+        for (; n < (ElementalWorld.Lite ? 3 : chain.Length) && w > 8 && h > 8; n++, w /= 2, h /= 2)
         {
             chain[n] = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.DefaultHDR);
             chain[n].filterMode = FilterMode.Bilinear;
