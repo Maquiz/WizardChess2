@@ -35,10 +35,10 @@ public static class PlaytestCapture
         Debug.Log("[Playtest] COLOR " + PlayerSettings.colorSpace);
     }
 
-    /// <summary>Build a Windows player into -captureDir to check that everything survives outside the editor.</summary>
+    /// <summary>Build a Windows player into -captureDir. Add -release 1 for a player without debug support.</summary>
     public static void BuildPlayer()
     {
-        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = Arg("-boardFirst", "0") == "1" ? new[] { "Assets/Scenes/Board.unity", "Assets/Scenes/MainMenu.unity" } : new[] { "Assets/Scenes/MainMenu.unity", "Assets/Scenes/Board.unity" }, target = BuildTarget.StandaloneWindows64, targetGroup = BuildTargetGroup.Standalone, locationPathName = Path.Combine(Arg("-captureDir", "Temp/build"), "WizardChess.exe"), options = BuildOptions.Development });
+        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = Arg("-boardFirst", "0") == "1" ? new[] { "Assets/Scenes/Board.unity", "Assets/Scenes/MainMenu.unity" } : new[] { "Assets/Scenes/MainMenu.unity", "Assets/Scenes/Board.unity" }, target = BuildTarget.StandaloneWindows64, targetGroup = BuildTargetGroup.Standalone, locationPathName = Path.Combine(Arg("-captureDir", "Temp/build"), "WizardChess.exe"), options = Arg("-release", "0") == "1" ? BuildOptions.None : BuildOptions.Development });
         Debug.Log("[Playtest] BUILD " + r.summary.result + " errors=" + r.summary.totalErrors + " size=" + r.summary.totalSize / 1048576 + "MB");
     }
 
