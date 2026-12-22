@@ -1,5 +1,19 @@
 # Windows release review
 
+## Game versions and patch notes
+
+The next game delivery after v0.1.2 is v0.1.3. MaxPower Games displays v0.1.N for sequence N. Keep the numeric tag vN and the Unity player unchanged. The manifest signs the patch number, public text and package hashes together.
+
+Run `./release/New-PatchNotes.ps1 -Build 3 -Scope Playtest` in PowerShell 7.3 or later. The launcher publisher also calls this script automatically when staging without `-Notes`. For a full release use `-Scope Feature`.
+
+1. Use a `Patch-Note: ...` trailer in a game commit for a player-facing line. Otherwise the generator suggests gameplay changes from commit subjects. It skips merges, documentation-only and release-only commits. Check the working files and actual player, especially for changes made outside Git or in another project.
+2. Edit the **notes** array in `release/.patches/0.1.3.Playtest.json`. Keep the Playtest label for limited releases. List changes, fixes and known limitations in player language. Remove confidential or irrelevant details and set **reviewed** to true. Only the notes array is sent as public text. Existing drafts are preserved. Move a draft aside before regenerating it.
+3. Rerun the launcher publisher with the same build and scope. A supplied `-Notes` string is an explicit replacement for draft text. Complete the existing review below and obtain Max’s approval for the exact candidate. To change signed text, stage a fresh candidate and repeat review.
+
+The first comparison starts from the adoption revision `3f5dd6ff` in **patch-base.json**. It is a starting point for drafts and cannot establish which uncommitted files shipped. Successful publication saves the next comparison revision locally under **.patches**. Use `-Since <commit>` on a new draft to select another baseline on a different checkout. Keep the generator in sync with the launcher’s **tools/New-PatchNotes.ps1**.
+
+## Verification and approval
+
 The MaxPower Games publisher runs **Check-Release.ps1** against a locally staged, signed build. **criteria.json** pins this game's public key, executable and minimum gameplay checks. Update those checks before staging when the release scope changes.
 
 From this repository with PowerShell 7.3 or newer, substitute the publisher's stage directory and the original player path.
