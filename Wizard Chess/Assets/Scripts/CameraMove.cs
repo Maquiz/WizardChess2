@@ -17,7 +17,7 @@ public class CameraMove : MonoBehaviour
     private int currentView = 1; // Track current view for aspect ratio changes
 
     // Portrait mode requires camera further back to fit the board
-    private bool IsPortrait => Screen.height > Screen.width;
+    private bool IsPortrait => UIKit.Portrait;
     private float lastAspect;
 
     void Start()
@@ -25,6 +25,8 @@ public class CameraMove : MonoBehaviour
         // Initialize DOTween (needs to be done only once).
         DOTween.Init(false, true, LogBehaviour.ErrorsOnly);
 
+        // Always drive the camera the player looks through, whatever C was set to in the scene
+        if (Camera.main != null) C = Camera.main.transform;
         cam = C.GetComponent<Camera>();
         lastAspect = (float)Screen.width / Screen.height;
 
@@ -35,11 +37,15 @@ public class CameraMove : MonoBehaviour
             inputService.OnCameraViewRequested += OnCameraViewRequested;
         }
 
-        // Auto-switch to top-down view on portrait devices for better board visibility
+        // Portrait phones start top-down, everything else starts behind the local player's army
         if (IsPortrait && !MatchConfig.isOnlineMatch)
         {
             currentView = 3;
             SetTopPosition(false);
+        }
+        else
+        {
+            ShowSide(MatchConfig.isOnlineMatch ? MatchConfig.localPlayerColor : ChessConstants.WHITE);
         }
     }
 
@@ -108,30 +114,7 @@ public class CameraMove : MonoBehaviour
         SetPlayer1Position(true);
     }
 
-    private void SetPlayer1Position(bool animate)
-    {
-        // Portrait mode: move camera much further back and up to fit the board width
-        Vector3 targetPos = IsPortrait
-            ? new Vector3(-3.5f, 10, -14)  // Much further back for portrait
-            : new Vector3(-4, 4, -8);       // Original landscape position
-
-        if (animate)
-        {
-            C.DOMove(targetPos, 1);
-        }
-        else
-        {
-            C.position = targetPos;
-        }
-        C.transform.localEulerAngles = new Vector3(IsPortrait ? 25f : 0f, 0, 0);
-
-        // Ensure perspective mode for this view
-        if (cam != null)
-        {
-            cam.orthographic = false;
-            cam.fieldOfView = IsPortrait ? 70f : 60f;
-        }
-    }
+    private void SetPlayer1Position(bool animate) { SetSideView(1f, animate); }
 
     /// <summary>
     /// Move camera to Black player's perspective.
@@ -143,29 +126,57 @@ public class CameraMove : MonoBehaviour
         SetPlayer2Position(true);
     }
 
-    private void SetPlayer2Position(bool animate)
+    private void SetPlayer2Position(bool animate) { SetSideView(-1f, animate); }
+
+    // Centre of the 8x8 board: squares sit at 0-7 on x and z
+    private static readonly Vector3 BoardCenter = new Vector3(3.5f, .5f, 3.5f);
+
+    /// <summary>
+    /// Angled view from one player's side. side is +1 for White (rows 6-7, high z) and -1 for Black.
+    /// Backs away on narrow screens so the whole board always fits.
+    /// </summary>
+    private void SetSideView(float side, bool animate)
     {
-        // Portrait mode: move camera much further back and up to fit the board width
-        Vector3 targetPos = IsPortrait
-            ? new Vector3(-3.5f, 10, 21)  // Much further back for portrait
-            : new Vector3(-6, 7, 25);      // Original landscape position
-
-        if (animate)
-        {
-            C.DOMove(targetPos, 1);
-        }
-        else
-        {
-            C.position = targetPos;
-        }
-        C.transform.localEulerAngles = new Vector3(IsPortrait ? 25f : 0f, 180, 0);
-
-        // Ensure perspective mode for this view
+        IsTopView = false;
+        const float fov = 31f;
+        float aspect = UIKit.PortraitOverride == true ? .5625f : (float)Screen.width / Mathf.Max(1, Screen.height);
+        float back = Mathf.Max(1f, 1.5f / aspect);
+        // On wide screens slide the board left, clear of the panels on the right
+        Vector3 aside = new Vector3(IsPortrait ? 0f : -.95f * side, 0f, 0f);
+        Vector3 pos = BoardCenter + aside + new Vector3(0f, 8.4f, 11.6f * side) * back;
+        Quaternion rot = Quaternion.LookRotation(BoardCenter + aside + new Vector3(0f, 0f, .35f * side) - pos);
         if (cam != null)
         {
             cam.orthographic = false;
-            cam.fieldOfView = IsPortrait ? 70f : 60f;
+            cam.fieldOfView = fov;
         }
+        Place(pos, rot, animate);
+    }
+
+    private void Place(Vector3 pos, Quaternion rot, bool animate)
+    {
+        C.DOKill();
+        if (animate)
+        {
+            C.DOMove(pos, .7f).SetEase(Ease.InOutQuad);
+            C.DORotateQuaternion(rot, .7f).SetEase(Ease.InOutQuad);
+        }
+        else
+        {
+            C.SetPositionAndRotation(pos, rot);
+        }
+    }
+
+    /// <summary>True while looking straight down. The flat piece icons only show in this view.</summary>
+    public static bool IsTopView { get; private set; }
+
+    /// <summary>Snap to a player's side without animating. Used at match start and online.</summary>
+    public void ShowSide(int color)
+    {
+        if (Camera.main != null) C = Camera.main.transform;
+        if (cam == null) cam = C.GetComponent<Camera>();
+        currentView = color == ChessConstants.BLACK ? 2 : 1;
+        SetSideView(color == ChessConstants.BLACK ? -1f : 1f, false);
     }
 
     /// <summary>
@@ -180,34 +191,14 @@ public class CameraMove : MonoBehaviour
 
     private void SetTopPosition(bool animate)
     {
-        // Portrait mode: use orthographic camera with size 7, centered on board
-        Vector3 targetPos = IsPortrait
-            ? new Vector3(-3.5f, 15, 3.5f)  // Centered on board for portrait
-            : new Vector3(-7, 12, 7);        // Original landscape position
-
-        if (animate)
-        {
-            C.DOMove(targetPos, 1);
-        }
-        else
-        {
-            C.position = targetPos;
-        }
-        C.transform.localEulerAngles = new Vector3(90, 0, 0);
-
-        // Use orthographic camera in portrait mode for clean top-down view
+        IsTopView = true;
         if (cam != null)
         {
-            if (IsPortrait)
-            {
-                cam.orthographic = true;
-                cam.orthographicSize = 7f;
-            }
-            else
-            {
-                cam.orthographic = false;
-                cam.fieldOfView = 60f;
-            }
+            float aspect = UIKit.PortraitOverride == true ? .5625f : (float)Screen.width / Mathf.Max(1, Screen.height);
+            cam.orthographic = true;
+            cam.orthographicSize = Mathf.Max(4.9f, 4.5f / aspect);
         }
+        // White at the bottom of the screen
+        Place(BoardCenter + Vector3.up * 11.5f, Quaternion.LookRotation(Vector3.down, Vector3.back), animate);
     }
 }

@@ -126,4 +126,42 @@ public class CastlingTests
         TestExtensions.AssertContainsMove(moves, 6, 7, "Kingside castle");
         TestExtensions.AssertContainsMove(moves, 2, 7, "Queenside castle");
     }
+
+    // ----- The Board scene has its kings on column 3 and queens on column 4 -----
+
+    [Test]
+    public void SceneLayout_ShortSide_Available()
+    {
+        var king = builder.PlacePiece(ChessConstants.KING, ChessConstants.WHITE, 3, 7);
+        builder.PlacePiece(ChessConstants.ROOK, ChessConstants.WHITE, 0, 7);
+        builder.PlacePiece(ChessConstants.KING, ChessConstants.BLACK, 3, 0);
+        TestExtensions.AssertContainsMove(builder.GenerateMoves(king), 1, 7, "Short castle should work with the king on column 3");
+    }
+
+    [Test]
+    public void SceneLayout_LongSide_Available()
+    {
+        var king = builder.PlacePiece(ChessConstants.KING, ChessConstants.WHITE, 3, 7);
+        builder.PlacePiece(ChessConstants.ROOK, ChessConstants.WHITE, 7, 7);
+        builder.PlacePiece(ChessConstants.KING, ChessConstants.BLACK, 3, 0);
+        TestExtensions.AssertContainsMove(builder.GenerateMoves(king), 5, 7, "Long castle should work with the king on column 3");
+    }
+
+    [Test]
+    public void SceneLayout_CannotJumpOverQueen()
+    {
+        var king = builder.PlacePiece(ChessConstants.KING, ChessConstants.WHITE, 3, 7);
+        builder.PlacePiece(ChessConstants.QUEEN, ChessConstants.WHITE, 4, 7);
+        builder.PlacePiece(ChessConstants.ROOK, ChessConstants.WHITE, 7, 7);
+        builder.PlacePiece(ChessConstants.KING, ChessConstants.BLACK, 3, 0);
+        TestExtensions.AssertDoesNotContainMove(builder.GenerateMoves(king), 5, 7, "The queen stands between king and rook");
+    }
+
+    [Test]
+    public void SquareNames_MatchStandardNotation()
+    {
+        Assert.AreEqual("E1", GameLogUI.SquareName(3, 7), "White king");
+        Assert.AreEqual("D1", GameLogUI.SquareName(4, 7), "White queen");
+        Assert.AreEqual("H8", GameLogUI.SquareName(0, 0), "Black's corner rook");
+    }
 }

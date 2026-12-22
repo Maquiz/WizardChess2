@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — WizardChess2 Class Reference
 
-> **Last updated:** 2026-01-29 (Android mobile support added)
+> **Last updated:** 2026-12-22 (Elemental visuals, moves and sounds)
 >
 > This document is the source of truth for class responsibilities, public APIs, and system data flow.
 > Update this file whenever classes are added/removed or public interfaces change.
@@ -42,7 +42,6 @@
    - [HapticFeedback](#hapticfeedback)
 7. [Class Reference — Mobile UI](#class-reference--mobile-ui)
    - [MobileCameraControls](#mobilecameracontrols)
-   - [MobileAbilityButton](#mobileabilitybutton)
    - [SafeAreaHandler](#safeareahandler)
 8. [Enums](#enums)
 9. [Dependencies Between Classes](#dependencies-between-classes)
@@ -126,7 +125,6 @@
   │  ScreenOrientationLock              │
   │  HapticFeedback (static)            │
   │  MobileCameraControls (UI)          │
-  │  MobileAbilityButton (UI)           │
   │  SafeAreaHandler (UI)               │
   └─────────────────────────────────────┘
 ```
@@ -711,13 +709,13 @@ Unchanged from original architecture. See previous documentation.
 #### FireVsEarthSetup
 **File:** `Scripts/Wizard/Runtime/FireVsEarthSetup.cs`
 **Inherits:** `MonoBehaviour`
-**Role:** Auto-assigns Fire element to all White pieces and Earth element to all Black pieces at game start, bypassing the draft system. Waits for pieces to initialize (via physics triggers), then applies elements, attaches `SquareEffectUI` to all squares, and `ElementIndicatorUI` to all pieces.
+**Role:** Auto-assigns Fire element to all White pieces and Earth element to all Black pieces at game start, bypassing the draft system. Waits for pieces to initialize (via physics triggers), then applies elements, attaches `SquareEffectUI` to all squares.
 
 | Method | Description |
 |--------|-------------|
 | `Init(GameMaster)` | Initialize with GameMaster reference |
 
-**Activation:** Added automatically by `GameMaster.Start()` when `MatchConfig.useDeckSystem` is false (or no MatchConfig set). Uses `Update()` to wait for all 32 pieces to register with `BoardState`, then applies elements in a single frame. Also attaches `SquareEffectUI` to all squares, `ElementIndicatorUI` to all pieces, and `ElementParticleUI` to all pieces.
+**Activation:** No longer added by `GameMaster` (the default match is now Fire vs Ice through `DeckBasedSetup`); still used by tests. Uses `Update()` to wait for all 32 pieces to register with `BoardState`, then applies elements in a single frame. Also attaches `SquareEffectUI` to all squares and calls `ElementalSetup.Apply`.
 
 **Keyboard Controls:** Press **Q** with a piece selected to enter ability mode. Right-click to cancel. Mouse over any piece to see tooltip with ability details. Click another own piece to switch selection.
 
@@ -961,11 +959,6 @@ Unchanged from original architecture. See previous documentation.
 **Inherits:** `MonoBehaviour`
 **Role:** Tints square material based on active effect type (fire=red, stone=brown, lightning=blue).
 
-#### ElementIndicatorUI
-**File:** `Scripts/Wizard/UI/ElementIndicatorUI.cs`
-**Inherits:** `MonoBehaviour`
-**Role:** Tints piece material based on assigned element. Provides `ReapplyTint()` for re-tinting after material swap (e.g. pawn promotion).
-
 #### AbilityInfo
 **File:** `Scripts/Wizard/UI/AbilityInfo.cs`
 **Inherits:** Static class
@@ -988,25 +981,6 @@ Unchanged from original architecture. See previous documentation.
 |--------|-------------|
 | `ShowTooltip(PieceMove)` | Build and show tooltip for piece |
 | `HideTooltip()` | Hide tooltip panel |
-
-#### ElementParticleUI
-**File:** `Scripts/Wizard/UI/ElementParticleUI.cs`
-**Inherits:** `MonoBehaviour`
-**Role:** Adds a subtle ambient particle effect above each elemental piece, colored by element. Fire = orange embers drifting upward, Earth = brown-gold dust settling, Lightning = blue sparks with erratic movement. Creates a child ParticleSystem at runtime.
-
-| Method | Description |
-|--------|-------------|
-| `CreateParticleEffect(int elementId)` | Creates ParticleSystem with element-specific color, gravity, and velocity |
-
-#### AbilityModeUI
-**File:** `Scripts/Wizard/UI/AbilityModeUI.cs`
-**Inherits:** `MonoBehaviour`
-**Role:** Displays an orange banner at the top of the screen when ability targeting mode is active. Shows the ability name and cancel instructions ("Q or Right-click to cancel"). Watches `AbilityExecutor.isInAbilityMode` state to auto-show/hide. Attached to the GameMaster object.
-
-#### CheckBannerUI
-**File:** `Scripts/Wizard/UI/CheckBannerUI.cs`
-**Inherits:** `MonoBehaviour`
-**Role:** Displays a red banner below the ability mode banner when the current player's king is in check. Shows "CHECK! [White/Black] king is in check!" text. Watches `GameMaster.currentGameState` for WhiteInCheck/BlackInCheck states. Attached to the GameMaster object. Positioned at `anchoredPosition = (0, -65)` to avoid overlap with AbilityModeUI.
 
 ---
 
@@ -1221,6 +1195,44 @@ OnlineMatchPanel → PhotonConnectionManager.JoinRandomRoom/CreateRoom/JoinRoom
 
 ---
 
+### Elemental Visuals
+**Folder:** `Scripts/Wizard/Elemental/`, shaders and sounds in `Resources/Elemental/`. Art rules: `docs/ArtDirection/README.md`.
+**Role:** Everything about how elements look, move and sound. Never changes game rules. Built at runtime; no scene edits needed.
+
+| Class | Role |
+|-------|------|
+| `ElementalStyle` (static) | Colours, `Hit(element)` / `Duration(element)` move timing, sound names, army ring colours. Hit times match the impact in each sound file |
+| `ElementalSetup` (static) | `Apply(gm)`: called by `DeckBasedSetup` / `FireVsEarthSetup` once elements are assigned |
+| `ElementalWorld` | Per-match singleton (`Instance`). Sky, lights, reflections, board squares, scenery, move markers. Shared effects: `AddMark`, `Strike` (bolts), `Flash`, `AddShake`, `Play` (sound), `BuildWall` |
+| `ElementalPieceVisual` | One per elemental piece. Draws a separate body and army ring. `Move(destination)` returns the tween, `Shatter(attackerElement)` on capture, `RefreshMesh()` after promotion |
+| `ElementalParticles` | All particles in one pooled mesh; `Emit(...)` |
+| `ElementalTakedown` | One per capture. `Play(...)` runs the ending for this attacker x victim pairing (25 in all) on a copy of the victim; `Reschedule(...)` ties the blow to the attacker's landing |
+| `KingDrama` | On GameMaster. Check (horns, red pulse, threat lines), checkmate sequence, resigned king. `Finished` lets `GameOverUI` open |
+| `MoveMarkerColor` | Gold move frame, red on a square with an enemy |
+| `ElementalCamera` | Bloom, filmic colour and camera shake on each camera |
+
+**Move flow:** `PieceMove.AnimateWithArc()` hands over to `ElementalPieceVisual.Move()` when the piece has a visual. The real piece travels flat with collisions off
+while the body performs the move. `PieceMove.pieceTaken()` calls `Shatter()`, which starts a takedown; the attacker's `Move()` claims it (`ElementalWorld.ClaimTakedown`), adds .35 s of wind-up
+and times the blow to its landing. **Turns wait for `GameMaster.BoardBusy`** (moves, chains and takedowns), for the player and the AI. When a chain ability ends, check and mate are judged again. Pieces without a visual keep the old arc.
+**Camera:** `CameraMove` views: 1 White side (default), 2 Black side, 3 top-down. `ShowSide(color)` snaps to a side; `IsTopView` controls the flat `PieceUI` icons.
+**Checking visuals:** `Editor/PlaytestCapture.cs` plays a scripted match from the command line and saves screenshots.
+**Project setting:** colour space is Linear.
+
+### UI Kit and screens
+**Folder:** `Scripts/UI/Kit/`. All UI is built at runtime with `UIKit`; do not hardcode fonts or colours in screens.
+
+| Class | Role |
+|-------|------|
+| `UIKit` (static) | Fonts, colours, `Panel`, `Button`, `Label`, `Input`, `Scroll`, `Dialog`, `Column`/`Row`, `Hud`/`HudRoot` (match canvas), `PointerOverHud`, `PlaceNearPointer`, `Portrait` |
+| `DeckGrid` | The nine deck tiles, shared by the local, AI and online screens |
+| `MainMenuUI.Page` | Heading, Back button and content area for every menu page |
+| `TurnBannerUI` | Turn, check, ability help; `TurnBannerUI.Notice(text)` for short messages. Replaces `CheckBannerUI` and `AbilityModeUI` |
+| `SelectedPieceUI` | Selected piece, abilities and Cast button, mouse and touch. Replaces `MobileAbilityButton` |
+
+**Castling** works from wherever the king starts (`PieceMove.CanCastleToward`): in the Board scene kings stand on column 3 and queens on column 4.
+**Square names** (`GameLogUI.SquareName`) are standard notation: column 7 is file A, row 7 is rank 1.
+**Playtests:** `PlaytestCapture` has tours `match`, `hud`, `menu`, `castle`, `soak` (long AI match), `takedowns` and `mate`.
+
 ### Editor Tools
 
 #### AbilityEditorWindow
@@ -1388,7 +1400,6 @@ The input system provides platform-agnostic input handling. Game code subscribes
 |--------|-------------|
 | `TriggerCameraView(int)` | Called by MobileCameraControls buttons |
 | `TriggerMenuToggle()` | Called by mobile menu button |
-| `TriggerAbilityActivate()` | Called by MobileAbilityButton |
 
 ---
 
@@ -1450,11 +1461,6 @@ Mobile-specific UI components. Only created when `PlatformDetector.IsMobile` is 
 **File:** `Scripts/UI/Mobile/MobileCameraControls.cs`
 **Type:** MonoBehaviour
 **Role:** On-screen camera view buttons (White/Black/Top) in bottom-left corner. Disabled in online matches.
-
-### MobileAbilityButton
-**File:** `Scripts/UI/Mobile/MobileAbilityButton.cs`
-**Type:** MonoBehaviour
-**Role:** On-screen ability activation button in bottom-right corner. Shows cooldown timer when not ready, calls `GameMaster.HandleAbilityActivation()`.
 
 ### SafeAreaHandler
 **File:** `Scripts/UI/Mobile/SafeAreaHandler.cs`
@@ -1584,8 +1590,6 @@ PieceTooltipUI ──► Canvas                 [NEW] (runtime UI creation)
 AbilityUI ───────► GameMaster             [NEW] (selected piece, ability mode)
 AbilityUI ───────► PieceIndexHelper       [NEW] (piece icon resource paths)
 
-ElementParticleUI ► PieceMove             [NEW] (element info via elementalPiece)
-ElementParticleUI ► ParticleSystem        [NEW] (runtime particle creation)
 
 AbilityInfo ─────► ChessConstants         [NEW] (element/piece type constants)
 AbilityInfo ─────► AbilityBalanceConfig   [NEW] (text overrides for ability names/descriptions)
@@ -1619,7 +1623,6 @@ GameLogUI ──────► GameMaster             [NEW] (turn number, game 
 GameLogUI ──────► Canvas                 [NEW] (runtime UI creation)
 GameLogUI ──────► ChessConstants         [NEW] (piece type names)
 
-FireVsEarthSetup ► ElementParticleUI      [NEW] (attaches to pieces)
 FireVsEarthSetup ► AbilityBalanceConfig   [NEW] (reads stoneWallBonusHP)
 
 DeckBasedSetup ──► GameMaster             [NEW] (board access)
@@ -1842,7 +1845,6 @@ Scripts/
 ├── UI/
 │   └── Mobile/                    Mobile-specific UI components (NEW)
 │       ├── MobileCameraControls.cs On-screen camera view buttons
-│       ├── MobileAbilityButton.cs  On-screen ability activation button
 │       └── SafeAreaHandler.cs      Notch/safe area adjustment
 ├── Network/
 │   ├── PhotonConnectionManager.cs DontDestroyOnLoad Photon connection singleton
@@ -1924,17 +1926,13 @@ Scripts/
     └── UI/
         ├── AbilityUI.cs                Ability button + cooldown
         ├── AbilityInfo.cs              Static ability/effect name/description lookups
-        ├── AbilityModeUI.cs            Ability mode banner indicator
-        ├── CheckBannerUI.cs            Check state red banner
         ├── GameLogUI.cs                Scrollable in-game move/event log
         ├── GameOverUI.cs               Game over overlay + scene reset
         ├── InGameMenuUI.cs             In-game pause menu (modified — IInputService events)
         ├── MoveExplanationUI.cs        Invalid move tooltip with rejection reasons (NEW)
         ├── SettingsUI.cs               Settings panel (modified — mobile haptic feedback toggle)
         ├── PieceTooltipUI.cs           Mouse-over piece info tooltip
-        ├── ElementParticleUI.cs        Element-colored particle effects on pieces
         ├── SquareEffectUI.cs           Square effect visuals
-        └── ElementIndicatorUI.cs       Piece element tinting
 
 Resources/
 ├── ChessIcons/                       Chess piece icon sprites for DeckEditorPanel

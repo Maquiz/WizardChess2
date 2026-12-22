@@ -259,39 +259,12 @@ public class NetworkGameController : MonoBehaviourPunCallbacks
     private void SetCameraForColor(int color)
     {
         CameraMove cam = FindFirstObjectByType<CameraMove>();
-        Transform cameraTransform = null;
-
-        if (cam != null && cam.C != null)
-        {
-            cameraTransform = cam.C;
-        }
-        else
-        {
-            // Fallback: find main camera directly
-            Camera mainCam = Camera.main;
-            if (mainCam != null) cameraTransform = mainCam.transform;
-        }
-
-        if (cameraTransform == null)
+        if (cam == null)
         {
             Debug.LogWarning("[Network] Could not find camera for color setup");
             return;
         }
-
-        cameraTransform.position = new Vector3(3, 12, 3.5f);
-        cameraTransform.localScale = Vector3.one;
-
-        if (color == ChessConstants.WHITE)
-        {
-            cameraTransform.eulerAngles = new Vector3(90, 180, 0);
-        }
-        else
-        {
-            cameraTransform.eulerAngles = new Vector3(90, 0, 0);
-        }
-
-        Debug.Log("[Network] Camera set for " + (color == ChessConstants.WHITE ? "White" : "Black") +
-                  " at " + cameraTransform.position);
+        cam.ShowSide(color);
     }
 
     // ========== Deck Reconstruction ==========

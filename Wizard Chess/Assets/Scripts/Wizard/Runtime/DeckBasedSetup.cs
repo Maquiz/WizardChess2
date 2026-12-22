@@ -29,8 +29,7 @@ public class DeckBasedSetup : MonoBehaviour
             {
                 ApplyElements();
                 AttachSquareEffectUI();
-                AttachElementIndicatorUI();
-                AttachElementParticleUI();
+                ElementalSetup.Apply(gm);
                 applied = true;
                 gm.isSetupComplete = true;
                 Debug.Log("[WizardChess] Deck-based setup complete!");
@@ -141,36 +140,6 @@ public class DeckBasedSetup : MonoBehaviour
                 {
                     squareObj.AddComponent<SquareEffectUI>();
                 }
-            }
-        }
-    }
-
-    private void AttachElementIndicatorUI()
-    {
-        List<PieceMove> allPieces = new List<PieceMove>();
-        allPieces.AddRange(gm.boardState.GetAllPieces(ChessConstants.WHITE));
-        allPieces.AddRange(gm.boardState.GetAllPieces(ChessConstants.BLACK));
-
-        foreach (PieceMove pm in allPieces)
-        {
-            if (pm.gameObject.GetComponent<ElementIndicatorUI>() == null)
-            {
-                pm.gameObject.AddComponent<ElementIndicatorUI>();
-            }
-        }
-    }
-
-    private void AttachElementParticleUI()
-    {
-        List<PieceMove> allPieces = new List<PieceMove>();
-        allPieces.AddRange(gm.boardState.GetAllPieces(ChessConstants.WHITE));
-        allPieces.AddRange(gm.boardState.GetAllPieces(ChessConstants.BLACK));
-
-        foreach (PieceMove pm in allPieces)
-        {
-            if (pm.gameObject.GetComponent<ElementParticleUI>() == null)
-            {
-                pm.gameObject.AddComponent<ElementParticleUI>();
             }
         }
     }

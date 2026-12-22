@@ -5,7 +5,7 @@ using System.Collections.Generic;
 /// <summary>
 /// Auto-assigns Fire element to all White pieces and Earth element to all Black pieces.
 /// Bypasses the draft system for quick Fire vs Earth gameplay.
-/// Also attaches UI components (SquareEffectUI, ElementIndicatorUI) at runtime.
+/// Also attaches UI components (SquareEffectUI, elemental visuals) at runtime.
 /// </summary>
 public class FireVsEarthSetup : MonoBehaviour
 {
@@ -30,8 +30,7 @@ public class FireVsEarthSetup : MonoBehaviour
             {
                 ApplyElements(whites, blacks);
                 AttachSquareEffectUI();
-                AttachElementIndicatorUI();
-                AttachElementParticleUI();
+                ElementalSetup.Apply(gm);
                 applied = true;
                 gm.isSetupComplete = true;
                 Debug.Log("[WizardChess] Fire vs Earth setup complete! White=Fire, Black=Earth");
@@ -101,36 +100,6 @@ public class FireVsEarthSetup : MonoBehaviour
                 {
                     squareObj.AddComponent<SquareEffectUI>();
                 }
-            }
-        }
-    }
-
-    private void AttachElementIndicatorUI()
-    {
-        List<PieceMove> allPieces = new List<PieceMove>();
-        allPieces.AddRange(gm.boardState.GetAllPieces(ChessConstants.WHITE));
-        allPieces.AddRange(gm.boardState.GetAllPieces(ChessConstants.BLACK));
-
-        foreach (PieceMove pm in allPieces)
-        {
-            if (pm.gameObject.GetComponent<ElementIndicatorUI>() == null)
-            {
-                pm.gameObject.AddComponent<ElementIndicatorUI>();
-            }
-        }
-    }
-
-    private void AttachElementParticleUI()
-    {
-        List<PieceMove> allPieces = new List<PieceMove>();
-        allPieces.AddRange(gm.boardState.GetAllPieces(ChessConstants.WHITE));
-        allPieces.AddRange(gm.boardState.GetAllPieces(ChessConstants.BLACK));
-
-        foreach (PieceMove pm in allPieces)
-        {
-            if (pm.gameObject.GetComponent<ElementParticleUI>() == null)
-            {
-                pm.gameObject.AddComponent<ElementParticleUI>();
             }
         }
     }

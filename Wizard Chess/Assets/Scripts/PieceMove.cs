@@ -189,6 +189,10 @@ public class PieceMove : MonoBehaviour
     /// <returns>The DOTween tween for chaining or waiting</returns>
     public Tween AnimateWithArc(Vector3 destination, float duration = 0.4f, float arcHeight = -1f)
     {
+        // Elemental pieces travel in their own way; timing and sound come from ElementalStyle
+        ElementalPieceVisual visual = GetComponent<ElementalPieceVisual>();
+        if (visual != null && visual.Ready) return visual.Move(destination);
+
         Transform t = this.gameObject.transform;
         Vector3 start = t.position;
 
@@ -976,6 +980,12 @@ public class PieceMove : MonoBehaviour
         gm.RemovePieceFromBoardState(curx, cury);
 
         Transform t = this.gameObject.transform;
+        ElementalPieceVisual visual = GetComponent<ElementalPieceVisual>();
+        if (visual != null && visual.Ready)
+        {
+            visual.Shatter(ElementalWorld.Instance.AttackerElement);
+        }
+        t.DOKill(); // a piece captured mid-move must not finish that move afterwards
         t.DOMove(hiddenIsland, .1f);
         t.DOComplete();
         curSquare.taken = false;
@@ -1093,10 +1103,7 @@ public class PieceMove : MonoBehaviour
 
     public string printSquare(int x, int y)
     {
-        string outString = "";
-        outString += (char)(65 + x);
-        outString += y + 1;
-        return outString;
+        return GameLogUI.SquareName(x, y);
     }
 
     // ========== Castling ==========
@@ -1162,27 +1169,39 @@ public class PieceMove : MonoBehaviour
 
     private bool canCastleKingsideWithReason(int homeRank, out MoveRejectionReason rejection)
     {
-        rejection = MoveRejectionReason.None;
+        return CanCastleToward(7, homeRank, out rejection);
+    }
 
-        // Check rook is in place and hasn't moved
-        PieceMove rook = gm.boardState.GetPieceAt(7, homeRank);
-        if (rook == null || rook.piece != ChessConstants.ROOK || rook.color != color || !rook.firstMove)
+    /// <summary>
+    /// Castling toward the rook on the given column. Works from wherever the king starts, since this board has its kings on column 3.
+    /// </summary>
+    private bool CanCastleToward(int rookX, int homeRank, out MoveRejectionReason rejection)
+    {
+        rejection = MoveRejectionReason.None;
+        int dir = rookX > curx ? 1 : -1;
+
+        // The king needs two squares to move into before reaching the rook
+        PieceMove rook = gm.boardState.GetPieceAt(rookX, homeRank);
+        if (rook == null || rook.piece != ChessConstants.ROOK || rook.color != color || !rook.firstMove || Mathf.Abs(rookX - curx) < 3)
         {
             rejection = MoveRejectionReason.CastlingRookMoved;
             return false;
         }
 
-        // Check squares between king and rook are empty
-        if (!gm.boardState.IsSquareEmpty(5, homeRank) || !gm.boardState.IsSquareEmpty(6, homeRank))
+        // Every square between king and rook must be empty
+        for (int x = curx + dir; x != rookX; x += dir)
         {
-            rejection = MoveRejectionReason.CastlingPathBlocked;
-            return false;
+            if (!gm.boardState.IsSquareEmpty(x, homeRank))
+            {
+                rejection = MoveRejectionReason.CastlingPathBlocked;
+                return false;
+            }
         }
 
-        // Check king doesn't pass through or end in check
+        // The king may not pass through or land on an attacked square
         int opponentColor = (color == ChessConstants.WHITE) ? ChessConstants.BLACK : ChessConstants.WHITE;
-        if (gm.boardState.IsSquareAttackedBy(5, homeRank, opponentColor) ||
-            gm.boardState.IsSquareAttackedBy(6, homeRank, opponentColor))
+        if (gm.boardState.IsSquareAttackedBy(curx + dir, homeRank, opponentColor) ||
+            gm.boardState.IsSquareAttackedBy(curx + dir * 2, homeRank, opponentColor))
         {
             rejection = MoveRejectionReason.CastlingThroughCheck;
             return false;
@@ -1199,35 +1218,7 @@ public class PieceMove : MonoBehaviour
 
     private bool canCastleQueensideWithReason(int homeRank, out MoveRejectionReason rejection)
     {
-        rejection = MoveRejectionReason.None;
-
-        // Check rook is in place and hasn't moved
-        PieceMove rook = gm.boardState.GetPieceAt(0, homeRank);
-        if (rook == null || rook.piece != ChessConstants.ROOK || rook.color != color || !rook.firstMove)
-        {
-            rejection = MoveRejectionReason.CastlingRookMoved;
-            return false;
-        }
-
-        // Check squares between king and rook are empty
-        if (!gm.boardState.IsSquareEmpty(1, homeRank) ||
-            !gm.boardState.IsSquareEmpty(2, homeRank) ||
-            !gm.boardState.IsSquareEmpty(3, homeRank))
-        {
-            rejection = MoveRejectionReason.CastlingPathBlocked;
-            return false;
-        }
-
-        // Check king doesn't pass through or end in check
-        int opponentColor = (color == ChessConstants.WHITE) ? ChessConstants.BLACK : ChessConstants.WHITE;
-        if (gm.boardState.IsSquareAttackedBy(2, homeRank, opponentColor) ||
-            gm.boardState.IsSquareAttackedBy(3, homeRank, opponentColor))
-        {
-            rejection = MoveRejectionReason.CastlingThroughCheck;
-            return false;
-        }
-
-        return true;
+        return CanCastleToward(0, homeRank, out rejection);
     }
 
     private bool canCastleQueenside(int homeRank)
@@ -1243,7 +1234,7 @@ public class PieceMove : MonoBehaviour
     {
         int homeRank = cury;
         int rookFromX = kingside ? 7 : 0;
-        int rookToX = kingside ? 5 : 3;
+        int rookToX = kingside ? curx - 1 : curx + 1; // the square the king just crossed (it has already moved)
 
         PieceMove rook = gm.boardState.GetPieceAt(rookFromX, homeRank);
         if (rook != null)
@@ -1350,10 +1341,10 @@ public class PieceMove : MonoBehaviour
             {
                 pieceMeshRenderer.material = prefabMR.sharedMaterial;
 
-                // Re-apply element tint on the new material
-                var indicatorUI = GetComponent<ElementIndicatorUI>();
-                if (indicatorUI != null)
-                    indicatorUI.ReapplyTint();
+                // Rebuild the elemental body from the new mesh
+                var visual = GetComponent<ElementalPieceVisual>();
+                if (visual != null)
+                    visual.RefreshMesh();
             }
         }
     }

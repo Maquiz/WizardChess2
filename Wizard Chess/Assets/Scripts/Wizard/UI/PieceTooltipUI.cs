@@ -25,7 +25,7 @@ public class PieceTooltipUI : MonoBehaviour
     void Start()
     {
         gm = GetComponent<GameMaster>();
-        canvas = FindFirstObjectByType<Canvas>();
+        canvas = UIKit.Hud;
         inputService = InputServiceLocator.Current;
         LoadPieceSprites();
         if (canvas != null)
@@ -45,63 +45,12 @@ public class PieceTooltipUI : MonoBehaviour
 
     private void CreateTooltipUI()
     {
-        // Create tooltip panel
-        tooltipPanel = new GameObject("PieceTooltip");
-        tooltipPanel.transform.SetParent(canvas.transform, false);
-
-        tooltipRect = tooltipPanel.AddComponent<RectTransform>();
-        tooltipRect.sizeDelta = new Vector2(300, 200);
-        tooltipRect.pivot = new Vector2(0, 1);
-
-        // Background
-        Image bg = tooltipPanel.AddComponent<Image>();
-        bg.color = new Color(0.08f, 0.08f, 0.12f, 0.92f);
-
-        // Add outline via a second image as border
-        GameObject borderObj = new GameObject("Border");
-        borderObj.transform.SetParent(tooltipPanel.transform, false);
-        RectTransform borderRt = borderObj.AddComponent<RectTransform>();
-        borderRt.anchorMin = Vector2.zero;
-        borderRt.anchorMax = Vector2.one;
-        borderRt.offsetMin = new Vector2(-1, -1);
-        borderRt.offsetMax = new Vector2(1, 1);
-        borderRt.SetAsFirstSibling();
-        Image borderImg = borderObj.AddComponent<Image>();
-        borderImg.color = new Color(0.4f, 0.4f, 0.5f, 0.8f);
-
-        // Piece icon
-        GameObject iconObj = new GameObject("PieceIcon");
-        iconObj.transform.SetParent(tooltipPanel.transform, false);
-
-        RectTransform iconRt = iconObj.AddComponent<RectTransform>();
-        iconRt.anchorMin = new Vector2(0, 1);
-        iconRt.anchorMax = new Vector2(0, 1);
-        iconRt.pivot = new Vector2(0, 1);
-        iconRt.anchoredPosition = new Vector2(10, -8);
-        iconRt.sizeDelta = new Vector2(32, 32);
-
-        pieceIcon = iconObj.AddComponent<Image>();
-        pieceIcon.preserveAspect = true;
-
-        // Text content (offset right to make room for icon)
-        GameObject textObj = new GameObject("TooltipText");
-        textObj.transform.SetParent(tooltipPanel.transform, false);
-
-        RectTransform textRt = textObj.AddComponent<RectTransform>();
-        textRt.anchorMin = Vector2.zero;
-        textRt.anchorMax = Vector2.one;
-        textRt.offsetMin = new Vector2(48, 8);
-        textRt.offsetMax = new Vector2(-10, -8);
-
-        tooltipText = textObj.AddComponent<Text>();
-        tooltipText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        tooltipText.fontSize = 13;
-        tooltipText.color = Color.white;
-        tooltipText.alignment = TextAnchor.UpperLeft;
-        tooltipText.supportRichText = true;
-        tooltipText.verticalOverflow = VerticalWrapMode.Overflow;
-        tooltipText.horizontalOverflow = HorizontalWrapMode.Wrap;
-
+        tooltipRect = UIKit.Rect(canvas.transform, "PieceTooltip", Vector2.zero, Vector2.zero, new Vector2(0, 1), Vector2.zero, new Vector2(460, 100));
+        UIKit.Panel(tooltipRect, UIKit.PlainEdge, .96f).raycastTarget = false; tooltipPanel = tooltipRect.gameObject;
+        UIKit.Column(tooltipRect, 0, 20); UIKit.FitHeight(tooltipRect);
+        tooltipText = UIKit.Label(tooltipRect, "TooltipText", "", 24, UIKit.Ink, TextAnchor.UpperLeft);
+        pieceIcon = UIKit.Icon(tooltipRect, null, 48, Color.white); pieceIcon.GetComponent<LayoutElement>().ignoreLayout = true;
+        RectTransform r = (RectTransform)pieceIcon.transform; r.anchorMin = r.anchorMax = r.pivot = Vector2.one; r.anchoredPosition = new Vector2(-14, -12); r.sizeDelta = new Vector2(48, 48);
         tooltipPanel.SetActive(false);
     }
 
@@ -112,6 +61,10 @@ public class PieceTooltipUI : MonoBehaviour
         // Don't show tooltip during ability mode or draft phase
         if (gm != null && gm.isDraftPhase) { HideTooltip(); return; }
 
+        // The selected piece already has its own panel, and nothing should cover the board while aiming an ability
+        if (gm != null && (gm.IsGameOver || (gm.inGameMenuUI != null && gm.inGameMenuUI.IsMenuOpen) || (gm.abilityExecutor != null && gm.abilityExecutor.isInAbilityMode))) { HideTooltip(); return; }
+        if (UIKit.PointerOverHud(inputService.PointerPosition)) { HideTooltip(); return; }
+
         Ray ray = Camera.main.ScreenPointToRay(inputService.PointerPosition);
         RaycastHit hit;
 
@@ -120,7 +73,7 @@ public class PieceTooltipUI : MonoBehaviour
             if (hit.collider.gameObject.CompareTag("Piece"))
             {
                 PieceMove pm = hit.collider.gameObject.GetComponent<PieceMove>();
-                if (pm != null)
+                if (pm != null && !(gm != null && gm.isPieceSelected && gm.selectedPiece == pm))
                 {
                     ShowTooltip(pm);
                     PositionTooltip();
@@ -159,10 +112,6 @@ public class PieceTooltipUI : MonoBehaviour
         string text = BuildTooltipText(pm);
         tooltipText.text = text;
 
-        // Auto-size height based on content
-        float preferredHeight = tooltipText.preferredHeight + 20;
-        tooltipRect.sizeDelta = new Vector2(300, Mathf.Max(preferredHeight, 60));
-
         tooltipPanel.SetActive(true);
     }
 
@@ -181,7 +130,7 @@ public class PieceTooltipUI : MonoBehaviour
         string pieceName = pm.printPieceName();
         string position = pm.printSquare(pm.curx, pm.cury);
 
-        string text = "<b>" + pieceName + "</b>  (" + position + ")\n";
+        string text = "<size=30>" + pieceName + "</size>  " + position + "\n";
 
         if (pm.elementalPiece != null)
         {
@@ -189,13 +138,13 @@ public class PieceTooltipUI : MonoBehaviour
             string elemName = AbilityInfo.GetElementName(ep.elementId);
             Color elemColor = GetElementTextColor(ep.elementId);
             string hexColor = ColorUtility.ToHtmlStringRGB(elemColor);
-            text += "<color=#" + hexColor + ">Element: " + elemName + "</color>\n\n";
+            text += "<color=#" + hexColor + ">" + elemName + "</color>\n\n";
 
             // Passive
             string passiveName = AbilityInfo.GetPassiveName(ep.elementId, pm.piece);
             string passiveDesc = AbilityInfo.GetPassiveDescription(ep.elementId, pm.piece);
-            text += "<b>Passive:</b> " + passiveName + "\n";
-            text += "<color=#CCCCCC>" + passiveDesc + "</color>\n\n";
+            text += "Passive: " + passiveName + "\n";
+            text += "<color=#CDBFE0>" + passiveDesc + "</color>\n\n";
 
             // Active
             string activeName = AbilityInfo.GetActiveName(ep.elementId, pm.piece);
@@ -204,25 +153,19 @@ public class PieceTooltipUI : MonoBehaviour
             if (ep.cooldown != null)
             {
                 if (ep.cooldown.IsReady)
-                    cdInfo = "<color=#44FF44>READY</color>";
+                    cdInfo = "<color=#80EDA8>ready</color>";
                 else
-                    cdInfo = "<color=#FF4444>" + ep.cooldown.CurrentCooldown + " turns</color>";
+                    cdInfo = "<color=#FF8F80>ready in " + ep.cooldown.CurrentCooldown + "</color>";
             }
-            text += "<b>Active [Q]:</b> " + activeName + "  " + cdInfo + "\n";
-            text += "<color=#CCCCCC>" + activeDesc + "</color>";
+            text += "Active: " + activeName + "  " + cdInfo + "\n";
+            text += "<color=#CDBFE0>" + activeDesc + "</color>";
 
             // Status effects with descriptions
-            if (ep.IsStunned())
+            foreach (StatusEffectType s in System.Enum.GetValues(typeof(StatusEffectType)))
             {
-                text += "\n\n<color=#" + AbilityInfo.GetStatusEffectColor(StatusEffectType.Stunned) + "><b>"
-                    + AbilityInfo.GetStatusEffectName(StatusEffectType.Stunned) + "</b></color>";
-                text += "\n<color=#AAAAAA>" + AbilityInfo.GetStatusEffectDescription(StatusEffectType.Stunned) + "</color>";
-            }
-            if (ep.IsSinged())
-            {
-                text += "\n\n<color=#" + AbilityInfo.GetStatusEffectColor(StatusEffectType.Singed) + "><b>"
-                    + AbilityInfo.GetStatusEffectName(StatusEffectType.Singed) + "</b></color>";
-                text += "\n<color=#AAAAAA>" + AbilityInfo.GetStatusEffectDescription(StatusEffectType.Singed) + "</color>";
+                if (!ep.HasStatusEffect(s) || string.IsNullOrEmpty(AbilityInfo.GetStatusEffectDescription(s))) continue;
+                text += "\n\n<color=#" + AbilityInfo.GetStatusEffectColor(s) + ">" + AbilityInfo.GetStatusEffectName(s) + "</color>";
+                text += "\n<color=#CDBFE0>" + AbilityInfo.GetStatusEffectDescription(s) + "</color>";
             }
         }
 
@@ -233,38 +176,19 @@ public class PieceTooltipUI : MonoBehaviour
             if (seType != SquareEffectType.None)
             {
                 string seColor = AbilityInfo.GetSquareEffectColor(seType);
-                text += "\n\n<color=#" + seColor + "><b>Standing on: "
-                    + AbilityInfo.GetSquareEffectName(seType) + "</b></color>";
-                text += "\n<color=#AAAAAA>" + AbilityInfo.GetSquareEffectDescription(seType) + "</color>";
+                text += "\n\n<color=#" + seColor + ">Standing on: "
+                    + AbilityInfo.GetSquareEffectName(seType) + "</color>";
+                text += "\n<color=#CDBFE0>" + AbilityInfo.GetSquareEffectDescription(seType) + "</color>";
             }
         }
 
         return text;
     }
 
-    private Color GetElementTextColor(int elementId)
-    {
-        switch (elementId)
-        {
-            case ChessConstants.ELEMENT_FIRE: return new Color(1f, 0.5f, 0.2f);
-            case ChessConstants.ELEMENT_EARTH: return new Color(0.8f, 0.7f, 0.3f);
-            case ChessConstants.ELEMENT_LIGHTNING: return new Color(0.5f, 0.8f, 1f);
-            default: return Color.white;
-        }
-    }
+    private Color GetElementTextColor(int elementId) { return ElementalStyle.UIColor(elementId); }
 
     private void PositionTooltip()
     {
-        Vector2 pos = inputService.PointerPosition;
-        pos.x += 20;
-        pos.y -= 10;
-
-        // Keep on screen
-        if (pos.x + tooltipRect.sizeDelta.x > Screen.width)
-            pos.x = Screen.width - tooltipRect.sizeDelta.x - 5;
-        if (pos.y - tooltipRect.sizeDelta.y < 0)
-            pos.y = tooltipRect.sizeDelta.y + 5;
-
-        tooltipRect.position = pos;
+        UIKit.PlaceNearPointer(tooltipRect, inputService.PointerPosition);
     }
 }

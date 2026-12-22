@@ -33,7 +33,9 @@ public class PieceUI : MonoBehaviour {
 	// Update is called once per frame
 	void Update () {
 		if (isPieceUI) {
-			followTarget (target.position);
+			// Flat icons are for the top-down view; the angled view shows the real pieces
+			if (image != null && image.enabled != CameraMove.IsTopView) image.enabled = CameraMove.IsTopView;
+			if (CameraMove.IsTopView) followTarget (target.position);
 
 			// Detect piece type change (e.g. pawn promotion) and swap icon
 			if (pieceMove != null && pieceMove.piece != currentPieceType) {
@@ -52,10 +54,18 @@ public class PieceUI : MonoBehaviour {
 	}
 
 	public void followTarget (Vector3 target) {
-		this.transform.position = Camera.main.WorldToScreenPoint (new Vector3 (target.x, target.y, target.z));
+		this.transform.position = ToScreen (target);
 	}
 
 	public void setTransformPosition (Vector3 t) {
-		this.transform.position = Camera.main.WorldToScreenPoint (t);
+		this.transform.position = ToScreen (t);
+	}
+
+	// Points behind the camera project onto the screen mirrored, so park those well outside it
+	// (hidden cursors wait far below the board and must not show either)
+	private static Vector3 ToScreen (Vector3 world) {
+		if (world.y < -100f) return new Vector3 (-5000f, -5000f, 0f);
+		Vector3 p = Camera.main.WorldToScreenPoint (world);
+		return p.z < 0f ? new Vector3 (-5000f, -5000f, 0f) : p;
 	}
 }

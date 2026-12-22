@@ -10,33 +10,24 @@ using System.Collections.Generic;
 public class SettingsUI : MonoBehaviour
 {
     private GameObject overlay;
-    private Text resolutionText;
-    private Image fullscreenBtnBg;
-    private Image windowedBtnBg;
-    private Image hapticOnBtnBg;
-    private Image hapticOffBtnBg;
-    private Font uiFont;
+    private Text resolutionText, volumeText;
+    private Button fullscreenBtn, windowedBtn, hapticOnBtn, hapticOffBtn, backBtn;
     private System.Action onClose;
-
-    // Desktop-only elements
-    private GameObject resolutionSection;
-    private GameObject displayModeSection;
-
-    // Mobile-only elements
-    private GameObject hapticSection;
 
     private List<Resolution> uniqueResolutions;
     private int currentResolutionIndex;
 
-    private static readonly Color ACTIVE_COLOR = new Color(0.2f, 0.5f, 0.2f);
-    private static readonly Color INACTIVE_COLOR = new Color(0.3f, 0.3f, 0.35f);
+    private const string VolumeKey = "SoundVolume";
+
+    /// <summary>Apply the saved sound volume. Runs once when the game starts.</summary>
+    [RuntimeInitializeOnLoadMethod]
+    private static void LoadVolume() { AudioListener.volume = PlayerPrefs.GetFloat(VolumeKey, .8f); }
 
     public bool IsVisible => overlay != null && overlay.activeSelf;
 
     public void Init(Canvas canvas, System.Action closeCallback)
     {
         onClose = closeCallback;
-        uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         CollectResolutions();
         CreateUI(canvas);
         overlay.SetActive(false);
@@ -45,7 +36,9 @@ public class SettingsUI : MonoBehaviour
     public void Show()
     {
         RefreshState();
+        overlay.transform.SetAsLastSibling();
         overlay.SetActive(true);
+        UIKit.Focus(backBtn);
     }
 
     public void Hide()
@@ -92,129 +85,47 @@ public class SettingsUI : MonoBehaviour
 
     private void CreateUI(Canvas canvas)
     {
-        overlay = new GameObject("SettingsOverlay");
-        overlay.transform.SetParent(canvas.transform, false);
-
-        RectTransform overlayRt = overlay.AddComponent<RectTransform>();
-        overlayRt.anchorMin = Vector2.zero;
-        overlayRt.anchorMax = Vector2.one;
-        overlayRt.offsetMin = Vector2.zero;
-        overlayRt.offsetMax = Vector2.zero;
-
-        Image overlayBg = overlay.AddComponent<Image>();
-        overlayBg.color = new Color(0f, 0f, 0f, 0.7f);
-
-        // Center panel - adjust size based on platform
-        GameObject panel = new GameObject("SettingsPanel");
-        panel.transform.SetParent(overlay.transform, false);
-
-        RectTransform panelRt = panel.AddComponent<RectTransform>();
-        panelRt.anchorMin = new Vector2(0.5f, 0.5f);
-        panelRt.anchorMax = new Vector2(0.5f, 0.5f);
-        panelRt.pivot = new Vector2(0.5f, 0.5f);
-        panelRt.anchoredPosition = Vector2.zero;
-
-        // Mobile panel is smaller (fewer options)
-        float panelHeight = PlatformDetector.IsMobile ? 200f : 280f;
-        panelRt.sizeDelta = new Vector2(420, panelHeight);
-
-        Image panelBg = panel.AddComponent<Image>();
-        panelBg.color = new Color(0.12f, 0.12f, 0.18f, 0.95f);
-
-        // Title
-        float titleY = PlatformDetector.IsMobile ? 70f : 110f;
-        CreateLabel(panel.transform, "Title", "SETTINGS", 26, FontStyle.Bold,
-            Color.white, new Vector2(0, titleY));
-
-        if (PlatformDetector.IsMobile)
-        {
-            CreateMobileUI(panel.transform);
-        }
+        RectTransform p = UIKit.Dialog(canvas.transform, "SettingsOverlay", "Settings", UIKit.Portrait ? 880 : 720, UIKit.PlainEdge); overlay = p.parent.gameObject;
+        volumeText = Stepper(p, "Sound volume", () => ChangeVolume(-.1f), () => ChangeVolume(.1f));
+        if (PlatformDetector.IsMobile) Choice(p, "Vibration", "On", OnHapticOnClicked, "Off", OnHapticOffClicked, out hapticOnBtn, out hapticOffBtn);
         else
         {
-            CreateDesktopUI(panel.transform);
+            resolutionText = Stepper(p, "Resolution", OnResolutionLeft, OnResolutionRight);
+            Choice(p, "Display", "Fullscreen", OnFullscreenClicked, "Windowed", OnWindowedClicked, out fullscreenBtn, out windowedBtn);
         }
-
-        // Back button - position adjusted for panel size
-        float backButtonY = PlatformDetector.IsMobile ? -65f : -105f;
-        CreateActionButton(panel.transform, "BackButton", "Back",
-            new Color(0.4f, 0.4f, 0.4f), new Vector2(0, backButtonY), OnBackClicked);
+        UIKit.Item(p, "Gap", 8);
+        backBtn = UIKit.Button(p, "BackButton", "Done", ButtonStyle.Primary, OnBackClicked);
     }
 
-    private void CreateDesktopUI(Transform panel)
+    private static Text Stepper(Transform p, string label, UnityEngine.Events.UnityAction less, UnityEngine.Events.UnityAction more)
     {
-        // Resolution section
-        resolutionSection = new GameObject("ResolutionSection");
-        resolutionSection.transform.SetParent(panel, false);
-
-        CreateLabel(panel, "ResLabel", "Resolution", 16, FontStyle.Normal,
-            new Color(0.7f, 0.7f, 0.8f), new Vector2(0, 65));
-
-        // [<] 1920 x 1080 [>]
-        CreateArrowButton(panel, "ResLeft", "<",
-            new Vector2(-140, 35), OnResolutionLeft);
-
-        GameObject resTextObj = new GameObject("ResolutionText");
-        resTextObj.transform.SetParent(panel, false);
-
-        RectTransform resTextRt = resTextObj.AddComponent<RectTransform>();
-        resTextRt.anchorMin = new Vector2(0.5f, 0.5f);
-        resTextRt.anchorMax = new Vector2(0.5f, 0.5f);
-        resTextRt.pivot = new Vector2(0.5f, 0.5f);
-        resTextRt.anchoredPosition = new Vector2(0, 35);
-        resTextRt.sizeDelta = new Vector2(220, 35);
-
-        resolutionText = resTextObj.AddComponent<Text>();
-        resolutionText.font = uiFont;
-        resolutionText.fontSize = 18;
-        resolutionText.color = Color.white;
-        resolutionText.alignment = TextAnchor.MiddleCenter;
-
-        CreateArrowButton(panel, "ResRight", ">",
-            new Vector2(140, 35), OnResolutionRight);
-
-        // Display Mode section
-        displayModeSection = new GameObject("DisplayModeSection");
-        displayModeSection.transform.SetParent(panel, false);
-
-        CreateLabel(panel, "ModeLabel", "Display Mode", 16, FontStyle.Normal,
-            new Color(0.7f, 0.7f, 0.8f), new Vector2(0, -10));
-
-        GameObject fsBtnObj = CreateModeButton(panel, "FullscreenBtn",
-            "Fullscreen", new Vector2(-80, -42));
-        fsBtnObj.GetComponent<Button>().onClick.AddListener(OnFullscreenClicked);
-        fullscreenBtnBg = fsBtnObj.GetComponent<Image>();
-
-        GameObject winBtnObj = CreateModeButton(panel, "WindowedBtn",
-            "Windowed", new Vector2(80, -42));
-        winBtnObj.GetComponent<Button>().onClick.AddListener(OnWindowedClicked);
-        windowedBtnBg = winBtnObj.GetComponent<Image>();
+        UIKit.Label(p, label, label, 28, UIKit.Muted, TextAnchor.MiddleCenter);
+        RectTransform row = UIKit.Item(p, label + "Row", 64); UIKit.Row(row, 14);
+        UIKit.Size(UIKit.Button(row, "Less", "<", ButtonStyle.Plain, less, 0, 32, 64), 64, 84);
+        Text t = UIKit.Label(row, "Value", "", 32, UIKit.Ink, TextAnchor.MiddleCenter, true); UIKit.Size(t, -1, -1, 1);
+        UIKit.Size(UIKit.Button(row, "More", ">", ButtonStyle.Plain, more, 0, 32, 64), 64, 84);
+        return t;
     }
 
-    private void CreateMobileUI(Transform panel)
+    private static void Choice(Transform p, string label, string a, UnityEngine.Events.UnityAction fa, string b, UnityEngine.Events.UnityAction fb, out Button ba, out Button bb)
     {
-        // Haptic Feedback section
-        hapticSection = new GameObject("HapticSection");
-        hapticSection.transform.SetParent(panel, false);
+        UIKit.Label(p, label, label, 28, UIKit.Muted, TextAnchor.MiddleCenter);
+        RectTransform row = UIKit.Item(p, label + "Row", 64); UIKit.Row(row, 14).childForceExpandWidth = true;
+        ba = UIKit.Button(row, a, a, ButtonStyle.Plain, fa, 0, 29, 64); bb = UIKit.Button(row, b, b, ButtonStyle.Plain, fb, 0, 29, 64); UIKit.Size(ba, 64, -1, 1); UIKit.Size(bb, 64, -1, 1);
+    }
 
-        CreateLabel(panel, "HapticLabel", "Haptic Feedback (Vibration)", 16, FontStyle.Normal,
-            new Color(0.7f, 0.7f, 0.8f), new Vector2(0, 25));
-
-        GameObject onBtnObj = CreateModeButton(panel, "HapticOnBtn",
-            "On", new Vector2(-80, -7));
-        onBtnObj.GetComponent<Button>().onClick.AddListener(OnHapticOnClicked);
-        hapticOnBtnBg = onBtnObj.GetComponent<Image>();
-
-        GameObject offBtnObj = CreateModeButton(panel, "HapticOffBtn",
-            "Off", new Vector2(80, -7));
-        offBtnObj.GetComponent<Button>().onClick.AddListener(OnHapticOffClicked);
-        hapticOffBtnBg = offBtnObj.GetComponent<Image>();
+    private void ChangeVolume(float by)
+    {
+        AudioListener.volume = Mathf.Clamp01(Mathf.Round((AudioListener.volume + by) * 10f) / 10f);
+        PlayerPrefs.SetFloat(VolumeKey, AudioListener.volume);
+        RefreshState();
     }
 
     // ========== State ==========
 
     private void RefreshState()
     {
+        volumeText.text = AudioListener.volume < .05f ? "Off" : Mathf.RoundToInt(AudioListener.volume * 100) + "%";
         if (PlatformDetector.IsMobile)
         {
             UpdateHapticButtons();
@@ -242,20 +153,19 @@ public class SettingsUI : MonoBehaviour
 
     private void UpdateModeButtons()
     {
-        if (fullscreenBtnBg == null || windowedBtnBg == null) return;
+        if (fullscreenBtn == null || windowedBtn == null) return;
 
         bool isFs = Screen.fullScreen;
-        fullscreenBtnBg.color = isFs ? ACTIVE_COLOR : INACTIVE_COLOR;
-        windowedBtnBg.color = isFs ? INACTIVE_COLOR : ACTIVE_COLOR;
+        UIKit.Mark(fullscreenBtn, isFs, UIKit.Gold);
+        UIKit.Mark(windowedBtn, !isFs, UIKit.Gold);
     }
 
     private void UpdateHapticButtons()
     {
-        if (hapticOnBtnBg == null || hapticOffBtnBg == null) return;
+        if (hapticOnBtn == null || hapticOffBtn == null) return;
 
-        bool isOn = HapticFeedback.Enabled;
-        hapticOnBtnBg.color = isOn ? ACTIVE_COLOR : INACTIVE_COLOR;
-        hapticOffBtnBg.color = isOn ? INACTIVE_COLOR : ACTIVE_COLOR;
+        UIKit.Mark(hapticOnBtn, HapticFeedback.Enabled, UIKit.Gold);
+        UIKit.Mark(hapticOffBtn, !HapticFeedback.Enabled, UIKit.Gold);
     }
 
     // ========== Event Handlers ==========
@@ -316,144 +226,5 @@ public class SettingsUI : MonoBehaviour
     {
         Hide();
         if (onClose != null) onClose();
-    }
-
-    // ========== UI Helpers ==========
-
-    private void CreateLabel(Transform parent, string name, string text,
-        int fontSize, FontStyle style, Color color, Vector2 position)
-    {
-        GameObject obj = new GameObject(name);
-        obj.transform.SetParent(parent, false);
-
-        RectTransform rt = obj.AddComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0.5f, 0.5f);
-        rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = position;
-        rt.sizeDelta = new Vector2(380, 30);
-
-        Text t = obj.AddComponent<Text>();
-        t.font = uiFont;
-        t.fontSize = fontSize;
-        t.fontStyle = style;
-        t.color = color;
-        t.alignment = TextAnchor.MiddleCenter;
-        t.text = text;
-    }
-
-    private void CreateArrowButton(Transform parent, string name, string label,
-        Vector2 position, UnityEngine.Events.UnityAction onClick)
-    {
-        GameObject btnObj = new GameObject(name);
-        btnObj.transform.SetParent(parent, false);
-
-        RectTransform rt = btnObj.AddComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0.5f, 0.5f);
-        rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = position;
-        rt.sizeDelta = new Vector2(40, 35);
-
-        Image bg = btnObj.AddComponent<Image>();
-        bg.color = new Color(0.3f, 0.3f, 0.4f);
-
-        Button btn = btnObj.AddComponent<Button>();
-        btn.targetGraphic = bg;
-        btn.onClick.AddListener(onClick);
-
-        GameObject textObj = new GameObject("Text");
-        textObj.transform.SetParent(btnObj.transform, false);
-
-        RectTransform textRt = textObj.AddComponent<RectTransform>();
-        textRt.anchorMin = Vector2.zero;
-        textRt.anchorMax = Vector2.one;
-        textRt.offsetMin = Vector2.zero;
-        textRt.offsetMax = Vector2.zero;
-
-        Text t = textObj.AddComponent<Text>();
-        t.font = uiFont;
-        t.fontSize = 20;
-        t.fontStyle = FontStyle.Bold;
-        t.color = Color.white;
-        t.alignment = TextAnchor.MiddleCenter;
-        t.text = label;
-    }
-
-    private GameObject CreateModeButton(Transform parent, string name, string label,
-        Vector2 position)
-    {
-        GameObject btnObj = new GameObject(name);
-        btnObj.transform.SetParent(parent, false);
-
-        RectTransform rt = btnObj.AddComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0.5f, 0.5f);
-        rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = position;
-        rt.sizeDelta = new Vector2(140, 38);
-
-        Image bg = btnObj.AddComponent<Image>();
-        bg.color = INACTIVE_COLOR;
-
-        Button btn = btnObj.AddComponent<Button>();
-        btn.targetGraphic = bg;
-
-        GameObject textObj = new GameObject("Text");
-        textObj.transform.SetParent(btnObj.transform, false);
-
-        RectTransform textRt = textObj.AddComponent<RectTransform>();
-        textRt.anchorMin = Vector2.zero;
-        textRt.anchorMax = Vector2.one;
-        textRt.offsetMin = Vector2.zero;
-        textRt.offsetMax = Vector2.zero;
-
-        Text t = textObj.AddComponent<Text>();
-        t.font = uiFont;
-        t.fontSize = 16;
-        t.fontStyle = FontStyle.Bold;
-        t.color = Color.white;
-        t.alignment = TextAnchor.MiddleCenter;
-        t.text = label;
-
-        return btnObj;
-    }
-
-    private void CreateActionButton(Transform parent, string name, string label,
-        Color bgColor, Vector2 position, UnityEngine.Events.UnityAction onClick)
-    {
-        GameObject btnObj = new GameObject(name);
-        btnObj.transform.SetParent(parent, false);
-
-        RectTransform rt = btnObj.AddComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0.5f, 0.5f);
-        rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = position;
-        rt.sizeDelta = new Vector2(160, 40);
-
-        Image bg = btnObj.AddComponent<Image>();
-        bg.color = bgColor;
-
-        Button btn = btnObj.AddComponent<Button>();
-        btn.targetGraphic = bg;
-        btn.onClick.AddListener(onClick);
-
-        GameObject textObj = new GameObject("Text");
-        textObj.transform.SetParent(btnObj.transform, false);
-
-        RectTransform textRt = textObj.AddComponent<RectTransform>();
-        textRt.anchorMin = Vector2.zero;
-        textRt.anchorMax = Vector2.one;
-        textRt.offsetMin = Vector2.zero;
-        textRt.offsetMax = Vector2.zero;
-
-        Text t = textObj.AddComponent<Text>();
-        t.font = uiFont;
-        t.fontSize = 18;
-        t.fontStyle = FontStyle.Bold;
-        t.color = Color.white;
-        t.alignment = TextAnchor.MiddleCenter;
-        t.text = label;
     }
 }

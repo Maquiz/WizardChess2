@@ -24,8 +24,9 @@ public class Square : MonoBehaviour {
 	}
 
 	void OnCollisionEnter (Collision collision) {
-		//Play Hit Sound
-		hit.Play ();
+		//Play Hit Sound (elemental pieces bring their own landing sound)
+		ElementalPieceVisual visual = collision.gameObject.GetComponent<ElementalPieceVisual>();
+		if (visual == null || !visual.Ready) hit.Play ();
 		taken = true;
 		piece = collision.gameObject.GetComponent<PieceMove>();
 	}

@@ -23,17 +23,14 @@ public class InGameMenuUI : MonoBehaviour
     private GameObject menuOverlay;
     private GameObject confirmOverlay;
     private GameObject drawOfferOverlay;
-    private Button drawButton;
+    private Button drawButton, resumeButton;
     private Text drawButtonText;
     private SettingsUI settingsUI;
-
-    private Font uiFont;
 
     void Start()
     {
         gm = GetComponent<GameMaster>();
-        canvas = FindFirstObjectByType<Canvas>();
-        uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        canvas = UIKit.Hud;
 
         // Subscribe to input service menu toggle
         inputService = InputServiceLocator.Current;
@@ -140,210 +137,44 @@ public class InGameMenuUI : MonoBehaviour
 
     private void CreateMenuButton()
     {
-        bool isPortrait = Screen.height > Screen.width;
-        float btnSize = isPortrait ? 40f : 50f;
-
-        menuButton = new GameObject("PauseMenuButton");
-        menuButton.transform.SetParent(canvas.transform, false);
-
-        RectTransform rt = menuButton.AddComponent<RectTransform>();
-        rt.anchorMin = new Vector2(1f, 0f);
-        rt.anchorMax = new Vector2(1f, 0f);
-        rt.pivot = new Vector2(1f, 0f);
-        rt.anchoredPosition = new Vector2(-10, 10);
-        rt.sizeDelta = new Vector2(btnSize, btnSize);
-
-        Image bg = menuButton.AddComponent<Image>();
-        bg.color = new Color(0.25f, 0.25f, 0.35f, 0.85f);
-
-        Button btn = menuButton.AddComponent<Button>();
-        btn.targetGraphic = bg;
-        btn.onClick.AddListener(OpenMenu);
-
-        GameObject textObj = new GameObject("Text");
-        textObj.transform.SetParent(menuButton.transform, false);
-
-        RectTransform textRt = textObj.AddComponent<RectTransform>();
-        textRt.anchorMin = Vector2.zero;
-        textRt.anchorMax = Vector2.one;
-        textRt.offsetMin = Vector2.zero;
-        textRt.offsetMax = Vector2.zero;
-
-        Text text = textObj.AddComponent<Text>();
-        text.font = uiFont;
-        text.fontSize = isPortrait ? 18 : 22;
-        text.color = Color.white;
-        text.alignment = TextAnchor.MiddleCenter;
-        text.fontStyle = FontStyle.Bold;
-        text.text = "| |";
-
-        menuButton.SetActive(false);
+        Button b = UIKit.Button(UIKit.HudRoot, "PauseMenuButton", "Pause", ButtonStyle.Plain, OpenMenu, 0, 28, 62);
+        RectTransform r = (RectTransform)b.transform;
+        r.anchorMin = r.anchorMax = r.pivot = UIKit.Portrait ? Vector2.one : new Vector2(0, 0);
+        r.anchoredPosition = UIKit.Portrait ? new Vector2(-28, -28) : new Vector2(28, 28); r.sizeDelta = new Vector2(150, 62);
+        menuButton = b.gameObject; menuButton.SetActive(false);
     }
-
-    // ========== Menu Overlay ==========
 
     private void CreateMenuOverlay()
     {
-        menuOverlay = new GameObject("InGameMenuOverlay");
-        menuOverlay.transform.SetParent(canvas.transform, false);
-
-        RectTransform overlayRt = menuOverlay.AddComponent<RectTransform>();
-        overlayRt.anchorMin = Vector2.zero;
-        overlayRt.anchorMax = Vector2.one;
-        overlayRt.offsetMin = Vector2.zero;
-        overlayRt.offsetMax = Vector2.zero;
-
-        Image overlayBg = menuOverlay.AddComponent<Image>();
-        overlayBg.color = new Color(0f, 0f, 0f, 0.6f);
-
-        // Center panel
-        GameObject panel = new GameObject("MenuPanel");
-        panel.transform.SetParent(menuOverlay.transform, false);
-
-        RectTransform panelRt = panel.AddComponent<RectTransform>();
-        panelRt.anchorMin = new Vector2(0.5f, 0.5f);
-        panelRt.anchorMax = new Vector2(0.5f, 0.5f);
-        panelRt.pivot = new Vector2(0.5f, 0.5f);
-        panelRt.anchoredPosition = Vector2.zero;
-        panelRt.sizeDelta = new Vector2(400, 310);
-
-        Image panelBg = panel.AddComponent<Image>();
-        panelBg.color = new Color(0.12f, 0.12f, 0.18f, 0.95f);
-
-        // Title
-        CreateText(panel.transform, "TitleText", "MENU", 26, FontStyle.Bold, Color.white,
-            new Vector2(0f, 0.87f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero);
-
-        // Buttons stacked vertically
-        float buttonWidth = 260;
-        float buttonHeight = 40;
-        float startY = 75;
-        float spacing = 44;
-
-        // Resign button (red)
-        CreateMenuButton(panel.transform, "ResignButton", "Resign",
-            new Color(0.6f, 0.15f, 0.15f), buttonWidth, buttonHeight,
-            new Vector2(0, startY), OnResignClicked);
-
-        // Offer a Draw button (amber)
-        GameObject drawBtnObj = CreateMenuButton(panel.transform, "DrawButton", "Offer a Draw",
-            new Color(0.6f, 0.5f, 0.1f), buttonWidth, buttonHeight,
-            new Vector2(0, startY - spacing), OnDrawClicked);
-        drawButton = drawBtnObj.GetComponent<Button>();
-        drawButtonText = drawBtnObj.GetComponentInChildren<Text>();
-
-        // Settings button (gray)
-        CreateMenuButton(panel.transform, "SettingsButton", "Settings",
-            new Color(0.4f, 0.4f, 0.45f), buttonWidth, buttonHeight,
-            new Vector2(0, startY - spacing * 2), OnSettingsClicked);
-
-        // Exit to Main Menu button (blue-gray)
-        CreateMenuButton(panel.transform, "ExitButton", "Exit to Main Menu",
-            new Color(0.3f, 0.3f, 0.5f), buttonWidth, buttonHeight,
-            new Vector2(0, startY - spacing * 3), OnExitClicked);
-
-        // Resume button (green)
-        CreateMenuButton(panel.transform, "ResumeButton", "Resume",
-            new Color(0.2f, 0.5f, 0.2f), buttonWidth, buttonHeight,
-            new Vector2(0, startY - spacing * 4), CloseMenu);
-
+        RectTransform p = UIKit.Dialog(UIKit.HudRoot, "InGameMenuOverlay", "Paused", 560, UIKit.PlainEdge); menuOverlay = p.parent.gameObject;
+        resumeButton = UIKit.Button(p, "ResumeButton", "Resume", ButtonStyle.Primary, CloseMenu);
+        UIKit.Button(p, "SettingsButton", "Settings", ButtonStyle.Plain, OnSettingsClicked);
+        drawButton = UIKit.Button(p, "DrawButton", "Offer a draw", ButtonStyle.Plain, OnDrawClicked); drawButtonText = UIKit.LabelOf(drawButton);
+        UIKit.Button(p, "ResignButton", "Resign", ButtonStyle.Danger, OnResignClicked);
+        UIKit.Button(p, "ExitButton", "Leave to main menu", ButtonStyle.Plain, OnExitClicked);
         menuOverlay.SetActive(false);
     }
 
-    // ========== Resign Confirmation Dialog ==========
-
     private void CreateConfirmDialog()
     {
-        confirmOverlay = new GameObject("ResignConfirmOverlay");
-        confirmOverlay.transform.SetParent(canvas.transform, false);
-
-        RectTransform overlayRt = confirmOverlay.AddComponent<RectTransform>();
-        overlayRt.anchorMin = Vector2.zero;
-        overlayRt.anchorMax = Vector2.one;
-        overlayRt.offsetMin = Vector2.zero;
-        overlayRt.offsetMax = Vector2.zero;
-
-        Image overlayBg = confirmOverlay.AddComponent<Image>();
-        overlayBg.color = new Color(0f, 0f, 0f, 0.5f);
-
-        // Panel
-        GameObject panel = new GameObject("ConfirmPanel");
-        panel.transform.SetParent(confirmOverlay.transform, false);
-
-        RectTransform panelRt = panel.AddComponent<RectTransform>();
-        panelRt.anchorMin = new Vector2(0.5f, 0.5f);
-        panelRt.anchorMax = new Vector2(0.5f, 0.5f);
-        panelRt.pivot = new Vector2(0.5f, 0.5f);
-        panelRt.anchoredPosition = Vector2.zero;
-        panelRt.sizeDelta = new Vector2(380, 180);
-
-        Image panelBg = panel.AddComponent<Image>();
-        panelBg.color = new Color(0.15f, 0.12f, 0.12f, 0.98f);
-
-        // Question text
-        CreateText(panel.transform, "ConfirmText", "Are you sure you want to resign?", 20, FontStyle.Normal,
-            Color.white, new Vector2(0f, 0.5f), new Vector2(1f, 1f),
-            new Vector2(20, 0), new Vector2(-20, -10));
-
-        // Yes, Resign button (red)
-        CreateMenuButton(panel.transform, "YesResignButton", "Yes, Resign",
-            new Color(0.6f, 0.15f, 0.15f), 150, 45,
-            new Vector2(-85, -55), OnConfirmResign);
-
-        // Cancel button (gray)
-        CreateMenuButton(panel.transform, "CancelButton", "Cancel",
-            new Color(0.4f, 0.4f, 0.4f), 150, 45,
-            new Vector2(85, -55), CloseConfirmDialog);
-
+        RectTransform p = UIKit.Dialog(UIKit.HudRoot, "ResignConfirmOverlay", "Resign?", 640, UIKit.DangerEdge); confirmOverlay = p.parent.gameObject;
+        UIKit.Label(p, "ConfirmText", "Your opponent wins this match.", 30, UIKit.Ink, TextAnchor.MiddleCenter);
+        Pair(p, "Resign", ButtonStyle.Danger, OnConfirmResign, "Keep playing", ButtonStyle.Plain, CloseConfirmDialog);
         confirmOverlay.SetActive(false);
     }
 
-    // ========== Draw Offer Popup ==========
-
     private void CreateDrawOfferPopup()
     {
-        drawOfferOverlay = new GameObject("DrawOfferOverlay");
-        drawOfferOverlay.transform.SetParent(canvas.transform, false);
-
-        RectTransform overlayRt = drawOfferOverlay.AddComponent<RectTransform>();
-        overlayRt.anchorMin = Vector2.zero;
-        overlayRt.anchorMax = Vector2.one;
-        overlayRt.offsetMin = Vector2.zero;
-        overlayRt.offsetMax = Vector2.zero;
-
-        Image overlayBg = drawOfferOverlay.AddComponent<Image>();
-        overlayBg.color = new Color(0f, 0f, 0f, 0.5f);
-
-        // Panel
-        GameObject panel = new GameObject("DrawOfferPanel");
-        panel.transform.SetParent(drawOfferOverlay.transform, false);
-
-        RectTransform panelRt = panel.AddComponent<RectTransform>();
-        panelRt.anchorMin = new Vector2(0.5f, 0.5f);
-        panelRt.anchorMax = new Vector2(0.5f, 0.5f);
-        panelRt.pivot = new Vector2(0.5f, 0.5f);
-        panelRt.anchoredPosition = Vector2.zero;
-        panelRt.sizeDelta = new Vector2(380, 180);
-
-        Image panelBg = panel.AddComponent<Image>();
-        panelBg.color = new Color(0.12f, 0.15f, 0.12f, 0.98f);
-
-        // Text
-        CreateText(panel.transform, "DrawOfferText", "Opponent offers a draw", 20, FontStyle.Normal,
-            Color.white, new Vector2(0f, 0.5f), new Vector2(1f, 1f),
-            new Vector2(20, 0), new Vector2(-20, -10));
-
-        // Accept Draw button (green)
-        CreateMenuButton(panel.transform, "AcceptDrawButton", "Accept Draw",
-            new Color(0.2f, 0.5f, 0.2f), 150, 45,
-            new Vector2(-85, -55), OnAcceptDraw);
-
-        // Decline button (red)
-        CreateMenuButton(panel.transform, "DeclineButton", "Decline",
-            new Color(0.6f, 0.15f, 0.15f), 150, 45,
-            new Vector2(85, -55), OnDeclineDraw);
-
+        RectTransform p = UIKit.Dialog(UIKit.HudRoot, "DrawOfferOverlay", "Draw?", 640, UIKit.IceEdge); drawOfferOverlay = p.parent.gameObject;
+        UIKit.Label(p, "DrawOfferText", "Your opponent offers a draw.", 30, UIKit.Ink, TextAnchor.MiddleCenter);
+        Pair(p, "Accept draw", ButtonStyle.Cool, OnAcceptDraw, "Decline", ButtonStyle.Plain, OnDeclineDraw);
         drawOfferOverlay.SetActive(false);
+    }
+
+    private static void Pair(Transform p, string a, ButtonStyle sa, UnityEngine.Events.UnityAction fa, string b, ButtonStyle sb, UnityEngine.Events.UnityAction fb)
+    {
+        RectTransform row = UIKit.Item(p, "Buttons", 70); UIKit.Row(row, 16).childForceExpandWidth = true;
+        UIKit.Size(UIKit.Button(row, a, a, sa, fa, 0, 30, 70), 70, -1, 1); UIKit.Size(UIKit.Button(row, b, b, sb, fb, 0, 30, 70), 70, -1, 1);
     }
 
     // ========== Open / Close ==========
@@ -362,19 +193,21 @@ public class InGameMenuUI : MonoBehaviour
         }
 
         IsMenuOpen = true;
+        menuOverlay.transform.SetAsLastSibling();
         menuOverlay.SetActive(true);
+        UIKit.Focus(resumeButton);
 
         // Update draw button state
         if (drawButton != null && drawButtonText != null)
         {
             if (isDrawOfferPending)
             {
-                drawButtonText.text = "Draw Offered...";
+                drawButtonText.text = "Draw offered";
                 drawButton.interactable = false;
             }
             else
             {
-                drawButtonText.text = "Offer a Draw";
+                drawButtonText.text = "Offer a draw";
                 drawButton.interactable = true;
             }
         }
@@ -414,6 +247,7 @@ public class InGameMenuUI : MonoBehaviour
     private void OnResignClicked()
     {
         isConfirmOpen = true;
+        confirmOverlay.transform.SetAsLastSibling();
         confirmOverlay.SetActive(true);
     }
 
@@ -421,6 +255,7 @@ public class InGameMenuUI : MonoBehaviour
     {
         CloseConfirmDialog();
         CloseMenu();
+        gm.endedByResignation = true;
 
         if (gm.networkController != null)
         {
@@ -435,15 +270,16 @@ public class InGameMenuUI : MonoBehaviour
         }
         else
         {
-            // Local/AI: current player loses
-            if (gm.currentMove == ChessConstants.WHITE)
+            // Local: the player to move gives up. Against the AI it is always the human, even during the AI's turn.
+            int loser = MatchConfig.isAIMatch ? (MatchConfig.aiColor == ChessConstants.WHITE ? ChessConstants.BLACK : ChessConstants.WHITE) : gm.currentMove;
+            if (loser == ChessConstants.WHITE)
                 gm.currentGameState = GameState.BlackWins;
             else
                 gm.currentGameState = GameState.WhiteWins;
         }
 
         string winner = gm.currentGameState == GameState.WhiteWins ? "White" : "Black";
-        GameLogUI.LogEvent("<color=#FF4444>Resignation. " + winner + " wins.</color>");
+        GameLogUI.LogEvent("<color=#FF8F80>Resignation. " + winner + " wins.</color>");
     }
 
     private void OnDrawClicked()
@@ -454,14 +290,14 @@ public class InGameMenuUI : MonoBehaviour
             isDrawOfferPending = true;
             gm.networkController.SendDrawOffer();
             CloseMenu();
-            GameLogUI.LogEvent("<color=#FFAA44>Draw offered to opponent.</color>");
+            GameLogUI.LogEvent("<color=#FFE9B8>Draw offered to opponent.</color>");
         }
         else
         {
             // Local/AI: draw immediately
             CloseMenu();
             gm.currentGameState = GameState.Draw;
-            GameLogUI.LogEvent("<color=#FFAA44>Draw agreed.</color>");
+            GameLogUI.LogEvent("<color=#FFE9B8>Draw agreed.</color>");
         }
     }
 
@@ -487,6 +323,7 @@ public class InGameMenuUI : MonoBehaviour
         if (IsMenuOpen) CloseMenu();
 
         isDrawOfferReceived = true;
+        drawOfferOverlay.transform.SetAsLastSibling();
         drawOfferOverlay.SetActive(true);
     }
 
@@ -494,7 +331,7 @@ public class InGameMenuUI : MonoBehaviour
     {
         CloseDrawOfferPopup();
         gm.currentGameState = GameState.Draw;
-        GameLogUI.LogEvent("<color=#FFAA44>Draw accepted.</color>");
+        GameLogUI.LogEvent("<color=#FFE9B8>Draw accepted.</color>");
 
         if (gm.networkController != null)
         {
@@ -505,7 +342,7 @@ public class InGameMenuUI : MonoBehaviour
     private void OnDeclineDraw()
     {
         CloseDrawOfferPopup();
-        GameLogUI.LogEvent("<color=#FFAA44>Draw declined.</color>");
+        GameLogUI.LogEvent("<color=#FFE9B8>Draw declined.</color>");
 
         if (gm.networkController != null)
         {
@@ -523,11 +360,11 @@ public class InGameMenuUI : MonoBehaviour
         if (accepted)
         {
             gm.currentGameState = GameState.Draw;
-            GameLogUI.LogEvent("<color=#FFAA44>Draw accepted by opponent.</color>");
+            GameLogUI.LogEvent("<color=#FFE9B8>Draw accepted by opponent.</color>");
         }
         else
         {
-            GameLogUI.LogEvent("<color=#FFAA44>Draw declined by opponent.</color>");
+            GameLogUI.LogEvent("<color=#FFE9B8>Draw declined by opponent.</color>");
         }
     }
 
@@ -543,6 +380,7 @@ public class InGameMenuUI : MonoBehaviour
 
         if (gm.networkController != null)
         {
+            gm.endedByResignation = true;
             int localColor = gm.networkController.LocalColor;
             if (localColor == ChessConstants.WHITE)
                 gm.currentGameState = GameState.WhiteWins;
@@ -550,71 +388,6 @@ public class InGameMenuUI : MonoBehaviour
                 gm.currentGameState = GameState.BlackWins;
         }
 
-        GameLogUI.LogEvent("<color=#FF4444>Opponent resigned. You win!</color>");
-    }
-
-    // ========== UI Helper Methods ==========
-
-    private void CreateText(Transform parent, string name, string content, int fontSize,
-        FontStyle style, Color color, Vector2 anchorMin, Vector2 anchorMax,
-        Vector2 offsetMin, Vector2 offsetMax)
-    {
-        GameObject obj = new GameObject(name);
-        obj.transform.SetParent(parent, false);
-
-        RectTransform rt = obj.AddComponent<RectTransform>();
-        rt.anchorMin = anchorMin;
-        rt.anchorMax = anchorMax;
-        rt.offsetMin = offsetMin;
-        rt.offsetMax = offsetMax;
-
-        Text text = obj.AddComponent<Text>();
-        text.font = uiFont;
-        text.fontSize = fontSize;
-        text.fontStyle = style;
-        text.color = color;
-        text.alignment = TextAnchor.MiddleCenter;
-        text.text = content;
-    }
-
-    private GameObject CreateMenuButton(Transform parent, string name, string label,
-        Color bgColor, float width, float height, Vector2 position,
-        UnityEngine.Events.UnityAction onClick)
-    {
-        GameObject btnObj = new GameObject(name);
-        btnObj.transform.SetParent(parent, false);
-
-        RectTransform rt = btnObj.AddComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0.5f, 0.5f);
-        rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = position;
-        rt.sizeDelta = new Vector2(width, height);
-
-        Image bg = btnObj.AddComponent<Image>();
-        bg.color = bgColor;
-
-        Button btn = btnObj.AddComponent<Button>();
-        btn.targetGraphic = bg;
-        btn.onClick.AddListener(onClick);
-
-        GameObject textObj = new GameObject("Text");
-        textObj.transform.SetParent(btnObj.transform, false);
-
-        RectTransform textRt = textObj.AddComponent<RectTransform>();
-        textRt.anchorMin = Vector2.zero;
-        textRt.anchorMax = Vector2.one;
-        textRt.offsetMin = Vector2.zero;
-        textRt.offsetMax = Vector2.zero;
-
-        Text text = textObj.AddComponent<Text>();
-        text.font = uiFont;
-        text.fontSize = 18;
-        text.color = Color.white;
-        text.alignment = TextAnchor.MiddleCenter;
-        text.fontStyle = FontStyle.Bold;
-        text.text = label;
-
-        return btnObj;
+        GameLogUI.LogEvent("<color=#FF8F80>Opponent resigned. You win!</color>");
     }
 }

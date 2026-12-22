@@ -12,26 +12,15 @@ public class GameLogUI : MonoBehaviour
 {
     private static GameLogUI instance;
 
-    private Canvas canvas;
     private GameObject panelObj;
-    private GameObject contentObj;
-    private GameObject scrollAreaObj;
-    private GameObject toggleButton;
     private GameObject floatingToggleButton; // Shown when panel is collapsed
-    private Text toggleButtonText;
     private Text logText;
     private ScrollRect scrollRect;
     private List<string> entries = new List<string>();
     private bool needsScroll;
     private bool isExpanded = true;
 
-    // Track turn numbers for log formatting
     private GameMaster gm;
-    private int lastLoggedTurn = -1;
-
-    // Collapsed/expanded dimensions
-    private const float EXPANDED_WIDTH = 220f;
-    private const float EXPANDED_WIDTH_PORTRAIT = 160f;
 
     public void Init(GameMaster gameMaster)
     {
@@ -118,7 +107,7 @@ public class GameLogUI : MonoBehaviour
 
         int displayTurn = (turnNumber / 2) + 1; // Chess-style turn numbering
         string prefix = displayTurn + ". " + (color == ChessConstants.BLACK ? "..." : "");
-        string colorTag = color == ChessConstants.WHITE ? "<color=#DDDDEE>" : "<color=#AABBCC>";
+        string colorTag = color == ChessConstants.WHITE ? "<color=#FFDDA0>" : "<color=#D6BCFF>";
         instance.AddEntry(colorTag + prefix + message + "</color>");
     }
 
@@ -180,7 +169,8 @@ public class GameLogUI : MonoBehaviour
 
     public static string SquareName(int x, int y)
     {
-        return "" + (char)(65 + x) + (y + 1);
+        // White sits at rows 6-7 with column 7 on its left, so its first pawn move reads E4 as in any chess book
+        return "" + (char)('A' + 7 - x) + (8 - y);
     }
 
     private void AddEntry(string message)
@@ -207,255 +197,20 @@ public class GameLogUI : MonoBehaviour
 
     private void CreateUI()
     {
-        canvas = FindFirstObjectByType<Canvas>();
-        if (canvas == null) return;
+        bool tall = UIKit.Portrait;
+        RectTransform p = tall ? UIKit.Rect(UIKit.HudRoot, "GameLogPanel", new Vector2(0, 0), new Vector2(1, 0), new Vector2(.5f, 0), new Vector2(0, 150), new Vector2(-56, 420))
+            : UIKit.Pin(UIKit.HudRoot, "GameLogPanel", new Vector2(1, 0), new Vector2(-28, 28), new Vector2(430, 330));
+        UIKit.Panel(p, UIKit.PlainEdge); panelObj = p.gameObject;
+        UIKit.Column(p, 6, 20);
+        RectTransform top = UIKit.Item(p, "Top", 44); UIKit.Row(top, 8);
+        UIKit.Size(UIKit.Label(top, "Heading", "Match log", 29, UIKit.Gold, TextAnchor.MiddleLeft, false, true), -1, -1, 1);
+        UIKit.Size(UIKit.Button(top, "ToggleButton", "Hide", ButtonStyle.Plain, ToggleExpanded, 0, 23, 44), 44, 96);
+        RectTransform area = UIKit.Item(p, "Entries"); LayoutElement le = area.GetComponent<LayoutElement>(); le.flexibleHeight = 1;
+        RectTransform c = UIKit.Scroll(area, 0, 0, out scrollRect);
+        logText = UIKit.Label(c, "LogText", "", 25, UIKit.Ink, TextAnchor.UpperLeft); logText.lineSpacing = 1.05f;
 
-        bool isPortrait = Screen.height > Screen.width;
-        float panelWidth = isPortrait ? EXPANDED_WIDTH_PORTRAIT : EXPANDED_WIDTH;
-
-        // Main panel — right side of screen
-        panelObj = new GameObject("GameLogPanel");
-        panelObj.transform.SetParent(canvas.transform, false);
-
-        RectTransform panelRt = panelObj.AddComponent<RectTransform>();
-        // Anchor to right side, stretch vertically (shorter to leave room for menu button)
-        panelRt.anchorMin = new Vector2(1f, 0.12f);
-        panelRt.anchorMax = new Vector2(1f, 0.95f);
-        panelRt.pivot = new Vector2(1f, 0.5f);
-        panelRt.anchoredPosition = new Vector2(-8f, 0f);
-        panelRt.sizeDelta = new Vector2(panelWidth, 0f);
-
-        Image panelBg = panelObj.AddComponent<Image>();
-        panelBg.color = new Color(0.06f, 0.06f, 0.1f, 0.75f);
-
-        // Add a VerticalLayoutGroup to the panel for header + scroll area
-        VerticalLayoutGroup panelLayout = panelObj.AddComponent<VerticalLayoutGroup>();
-        panelLayout.padding = new RectOffset(3, 3, 2, 3);
-        panelLayout.spacing = 1f;
-        panelLayout.childForceExpandWidth = true;
-        panelLayout.childForceExpandHeight = false;
-        panelLayout.childControlWidth = true;
-        panelLayout.childControlHeight = true;
-
-        // Header container (horizontal: toggle button + title)
-        GameObject headerContainer = new GameObject("HeaderContainer");
-        headerContainer.transform.SetParent(panelObj.transform, false);
-
-        RectTransform headerContRt = headerContainer.AddComponent<RectTransform>();
-        LayoutElement headerContLayout = headerContainer.AddComponent<LayoutElement>();
-        headerContLayout.minHeight = 20f;
-        headerContLayout.preferredHeight = 20f;
-
-        HorizontalLayoutGroup headerHlg = headerContainer.AddComponent<HorizontalLayoutGroup>();
-        headerHlg.spacing = 2f;
-        headerHlg.childForceExpandWidth = false;
-        headerHlg.childForceExpandHeight = true;
-        headerHlg.childControlWidth = true;
-        headerHlg.childControlHeight = true;
-        headerHlg.childAlignment = TextAnchor.MiddleCenter;
-
-        // Toggle button - compact square
-        toggleButton = new GameObject("ToggleButton");
-        toggleButton.transform.SetParent(headerContainer.transform, false);
-
-        RectTransform toggleRt = toggleButton.AddComponent<RectTransform>();
-        LayoutElement toggleLayout = toggleButton.AddComponent<LayoutElement>();
-        toggleLayout.minWidth = 20f;
-        toggleLayout.preferredWidth = 20f;
-
-        Image toggleBg = toggleButton.AddComponent<Image>();
-        toggleBg.color = new Color(0.15f, 0.15f, 0.2f, 0.9f);
-
-        Button toggleBtn = toggleButton.AddComponent<Button>();
-        toggleBtn.targetGraphic = toggleBg;
-        toggleBtn.onClick.AddListener(ToggleExpanded);
-
-        // Toggle button text
-        GameObject toggleTextObj = new GameObject("Text");
-        toggleTextObj.transform.SetParent(toggleButton.transform, false);
-
-        RectTransform toggleTextRt = toggleTextObj.AddComponent<RectTransform>();
-        toggleTextRt.anchorMin = Vector2.zero;
-        toggleTextRt.anchorMax = Vector2.one;
-        toggleTextRt.offsetMin = Vector2.zero;
-        toggleTextRt.offsetMax = Vector2.zero;
-
-        toggleButtonText = toggleTextObj.AddComponent<Text>();
-        toggleButtonText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        toggleButtonText.fontSize = 11;
-        toggleButtonText.fontStyle = FontStyle.Bold;
-        toggleButtonText.color = Color.white;
-        toggleButtonText.alignment = TextAnchor.MiddleCenter;
-        toggleButtonText.text = "-";
-
-        // Header text (flexible width) - compact
-        GameObject headerObj = new GameObject("Header");
-        headerObj.transform.SetParent(headerContainer.transform, false);
-
-        RectTransform headerRt = headerObj.AddComponent<RectTransform>();
-        LayoutElement headerLayout = headerObj.AddComponent<LayoutElement>();
-        headerLayout.flexibleWidth = 1f;
-
-        Text headerText = headerObj.AddComponent<Text>();
-        headerText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        headerText.fontSize = 9;
-        headerText.fontStyle = FontStyle.Bold;
-        headerText.color = new Color(0.7f, 0.7f, 0.8f, 1f);
-        headerText.alignment = TextAnchor.MiddleLeft;
-        headerText.text = "LOG";
-
-        // ScrollRect area (stored for toggle functionality)
-        scrollAreaObj = new GameObject("ScrollArea");
-        scrollAreaObj.transform.SetParent(panelObj.transform, false);
-
-        RectTransform scrollRt = scrollAreaObj.AddComponent<RectTransform>();
-        LayoutElement scrollLayout = scrollAreaObj.AddComponent<LayoutElement>();
-        scrollLayout.flexibleHeight = 1f;
-
-        scrollRect = scrollAreaObj.AddComponent<ScrollRect>();
-        scrollRect.horizontal = false;
-        scrollRect.vertical = true;
-        scrollRect.movementType = ScrollRect.MovementType.Clamped;
-        scrollRect.scrollSensitivity = 20f;
-
-        // Mask to clip content
-        Image scrollBg = scrollAreaObj.AddComponent<Image>();
-        scrollBg.color = new Color(0f, 0f, 0f, 0.01f); // Nearly invisible, needed for Mask
-        Mask scrollMask = scrollAreaObj.AddComponent<Mask>();
-        scrollMask.showMaskGraphic = false;
-
-        // Content container (grows as entries are added)
-        contentObj = new GameObject("Content");
-        contentObj.transform.SetParent(scrollAreaObj.transform, false);
-
-        RectTransform contentRt = contentObj.AddComponent<RectTransform>();
-        contentRt.anchorMin = new Vector2(0f, 1f);
-        contentRt.anchorMax = new Vector2(1f, 1f);
-        contentRt.pivot = new Vector2(0f, 1f);
-        contentRt.anchoredPosition = Vector2.zero;
-        contentRt.sizeDelta = new Vector2(0f, 0f);
-
-        ContentSizeFitter contentFitter = contentObj.AddComponent<ContentSizeFitter>();
-        contentFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-        contentFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
-
-        scrollRect.content = contentRt;
-
-        // Log text — single Text component, vertically growing
-        GameObject textObj = new GameObject("LogText");
-        textObj.transform.SetParent(contentObj.transform, false);
-
-        RectTransform textRt = textObj.AddComponent<RectTransform>();
-        textRt.anchorMin = new Vector2(0f, 1f);
-        textRt.anchorMax = new Vector2(1f, 1f);
-        textRt.pivot = new Vector2(0f, 1f);
-        textRt.anchoredPosition = Vector2.zero;
-        textRt.sizeDelta = new Vector2(0f, 0f);
-
-        ContentSizeFitter textFitter = textObj.AddComponent<ContentSizeFitter>();
-        textFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-        textFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
-
-        logText = textObj.AddComponent<Text>();
-        logText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        logText.fontSize = 12;
-        logText.color = new Color(0.75f, 0.75f, 0.8f, 1f);
-        logText.alignment = TextAnchor.UpperLeft;
-        logText.horizontalOverflow = HorizontalWrapMode.Wrap;
-        logText.verticalOverflow = VerticalWrapMode.Overflow;
-        logText.supportRichText = true;
-        logText.text = "";
-
-        // Vertical scrollbar
-        GameObject scrollbarObj = new GameObject("Scrollbar");
-        scrollbarObj.transform.SetParent(panelObj.transform, false);
-
-        // Place scrollbar on the right edge of the scroll area
-        scrollbarObj.transform.SetParent(scrollAreaObj.transform, false);
-        RectTransform sbRt = scrollbarObj.AddComponent<RectTransform>();
-        sbRt.anchorMin = new Vector2(1f, 0f);
-        sbRt.anchorMax = new Vector2(1f, 1f);
-        sbRt.pivot = new Vector2(1f, 0.5f);
-        sbRt.anchoredPosition = new Vector2(8f, 0f);
-        sbRt.sizeDelta = new Vector2(6f, 0f);
-
-        Image sbBg = scrollbarObj.AddComponent<Image>();
-        sbBg.color = new Color(0.15f, 0.15f, 0.2f, 0.5f);
-
-        Scrollbar sb = scrollbarObj.AddComponent<Scrollbar>();
-        sb.direction = Scrollbar.Direction.BottomToTop;
-
-        // Scrollbar handle
-        GameObject handleArea = new GameObject("HandleArea");
-        handleArea.transform.SetParent(scrollbarObj.transform, false);
-        RectTransform haRt = handleArea.AddComponent<RectTransform>();
-        haRt.anchorMin = Vector2.zero;
-        haRt.anchorMax = Vector2.one;
-        haRt.offsetMin = Vector2.zero;
-        haRt.offsetMax = Vector2.zero;
-
-        GameObject handle = new GameObject("Handle");
-        handle.transform.SetParent(handleArea.transform, false);
-        RectTransform hRt = handle.AddComponent<RectTransform>();
-        hRt.anchorMin = Vector2.zero;
-        hRt.anchorMax = Vector2.one;
-        hRt.offsetMin = Vector2.zero;
-        hRt.offsetMax = Vector2.zero;
-
-        Image hImg = handle.AddComponent<Image>();
-        hImg.color = new Color(0.4f, 0.4f, 0.5f, 0.7f);
-
-        sb.handleRect = hRt;
-        sb.targetGraphic = hImg;
-        scrollRect.verticalScrollbar = sb;
-        scrollRect.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
-
-        // Create floating toggle button (shown when panel is collapsed)
-        CreateFloatingToggleButton();
-
-        // Initial entry
-        AddEntry("<color=#666677>--- Game Started ---</color>");
-    }
-
-    private void CreateFloatingToggleButton()
-    {
-        floatingToggleButton = new GameObject("FloatingLogToggle");
-        floatingToggleButton.transform.SetParent(canvas.transform, false);
-
-        RectTransform rt = floatingToggleButton.AddComponent<RectTransform>();
-        // Position in middle-right of screen (where expanded panel would be)
-        rt.anchorMin = new Vector2(1f, 0.5f);
-        rt.anchorMax = new Vector2(1f, 0.5f);
-        rt.pivot = new Vector2(1f, 0.5f);
-        rt.anchoredPosition = new Vector2(-8f, 0f);
-        rt.sizeDelta = new Vector2(32f, 32f);
-
-        Image bg = floatingToggleButton.AddComponent<Image>();
-        bg.color = new Color(0.1f, 0.1f, 0.15f, 0.85f);
-
-        Button btn = floatingToggleButton.AddComponent<Button>();
-        btn.targetGraphic = bg;
-        btn.onClick.AddListener(ToggleExpanded);
-
-        // Plus text
-        GameObject textObj = new GameObject("Text");
-        textObj.transform.SetParent(floatingToggleButton.transform, false);
-
-        RectTransform textRt = textObj.AddComponent<RectTransform>();
-        textRt.anchorMin = Vector2.zero;
-        textRt.anchorMax = Vector2.one;
-        textRt.offsetMin = Vector2.zero;
-        textRt.offsetMax = Vector2.zero;
-
-        Text text = textObj.AddComponent<Text>();
-        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        text.fontSize = 20;
-        text.fontStyle = FontStyle.Bold;
-        text.color = Color.white;
-        text.alignment = TextAnchor.MiddleCenter;
-        text.text = "+";
-
-        // Start hidden (panel starts expanded, unless portrait mode)
-        floatingToggleButton.SetActive(false);
+        Button b = UIKit.Button(UIKit.HudRoot, "FloatingLogToggle", "Log", ButtonStyle.Plain, ToggleExpanded, 0, 28, 62);
+        RectTransform r = (RectTransform)b.transform; r.anchorMin = r.anchorMax = r.pivot = new Vector2(1, 0); r.anchoredPosition = new Vector2(-28, 28); r.sizeDelta = new Vector2(130, 62);
+        floatingToggleButton = b.gameObject; floatingToggleButton.SetActive(false);
     }
 }

@@ -22,6 +22,7 @@ public static class DeckPersistence
                 DeckSaveData data = JsonUtility.FromJson<DeckSaveData>(json);
                 if (data != null && data.slots != null && data.slots.Length == 9)
                 {
+                    AddNewElementDecks(data);
                     return data;
                 }
             }
@@ -35,7 +36,21 @@ public static class DeckPersistence
     }
 
     /// <summary>
-    /// Create default deck data with 3 pre-built decks: All Fire, All Earth, All Lightning.
+    /// Saves from before Ice and Shadow could be picked get a starter deck for each, in empty slots only.
+    /// </summary>
+    private static void AddNewElementDecks(DeckSaveData data)
+    {
+        int[] ids = { ChessConstants.ELEMENT_ICE, ChessConstants.ELEMENT_SHADOW };
+        foreach (int id in ids)
+        {
+            if (System.Array.Exists(data.slots, d => !d.isEmpty && System.Array.IndexOf(d.elements, id) >= 0)) continue;
+            int free = System.Array.FindIndex(data.slots, d => d.isEmpty);
+            if (free >= 0) data.slots[free] = CreateElementDeck(AbilityInfo.GetElementName(id) + " Army", id);
+        }
+    }
+
+    /// <summary>
+    /// Create default deck data with one pre-built deck for each element.
     /// </summary>
     private static DeckSaveData CreateDefaultDecks()
     {
@@ -49,6 +64,9 @@ public static class DeckPersistence
 
         // Deck 3: All Lightning
         data.slots[2] = CreateElementDeck("Lightning Army", ChessConstants.ELEMENT_LIGHTNING);
+
+        data.slots[3] = CreateElementDeck("Ice Army", ChessConstants.ELEMENT_ICE);
+        data.slots[4] = CreateElementDeck("Shadow Army", ChessConstants.ELEMENT_SHADOW);
 
         return data;
     }

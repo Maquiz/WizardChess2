@@ -125,6 +125,7 @@ public class ChessAI : MonoBehaviour
 
         // Natural thinking delay
         yield return new WaitForSeconds(thinkDelay);
+        while (gm.BoardBusy) yield return null; // never move into a move that is still playing
 
         try
         {

@@ -348,12 +348,12 @@ public static class AbilityInfo
     {
         switch (type)
         {
-            case SquareEffectType.Fire: return "FF6600";
-            case SquareEffectType.StoneWall: return "996633";
-            case SquareEffectType.LightningField: return "3399FF";
-            case SquareEffectType.Ice: return "66CCFF";
-            case SquareEffectType.ShadowVeil: return "663399";
-            case SquareEffectType.ShadowDecoy: return "330066";
+            case SquareEffectType.Fire: return "FF8A3D";
+            case SquareEffectType.StoneWall: return "B8DE7A";
+            case SquareEffectType.LightningField: return "EAFF5A";
+            case SquareEffectType.Ice: return "8FE6FF";
+            case SquareEffectType.ShadowVeil: return "C08BFF";
+            case SquareEffectType.ShadowDecoy: return "A98BFF";
             default: return "FFFFFF";
         }
     }
@@ -399,11 +399,11 @@ public static class AbilityInfo
         switch (type)
         {
             case StatusEffectType.Stunned: return "FFAA00";
-            case StatusEffectType.Singed: return "FF6600";
-            case StatusEffectType.Frozen: return "66CCFF";
+            case StatusEffectType.Singed: return "FF8A3D";
+            case StatusEffectType.Frozen: return "8FE6FF";
             case StatusEffectType.Chilled: return "99DDFF";
-            case StatusEffectType.Veiled: return "663399";
-            case StatusEffectType.Marked: return "FF0066";
+            case StatusEffectType.Veiled: return "C08BFF";
+            case StatusEffectType.Marked: return "FF6F9C";
             default: return "FFFFFF";
         }
     }

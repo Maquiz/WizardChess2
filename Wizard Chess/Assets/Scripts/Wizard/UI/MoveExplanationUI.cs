@@ -8,13 +8,11 @@ using UnityEngine.UI;
 public class MoveExplanationUI : MonoBehaviour
 {
     // UI References (created dynamically if not assigned)
-    private Canvas tooltipCanvas;
     private GameObject tooltipPanel;
     private Text tooltipText;
 
     // Settings
     public float showDelay = 0.3f;          // Wait before showing tooltip
-    public Vector2 tooltipOffset = new Vector2(15f, -15f); // Offset from mouse cursor
 
     // State
     private float hoverTimer;
@@ -155,89 +153,15 @@ public class MoveExplanationUI : MonoBehaviour
     {
         if (tooltipPanel == null || inputService == null) return;
 
-        RectTransform rt = tooltipPanel.GetComponent<RectTransform>();
-        Vector2 mousePos = inputService.PointerPosition;
-
-        // Position tooltip near the mouse cursor
-        Vector2 targetPos = mousePos + tooltipOffset;
-
-        // Keep tooltip on screen
-        float panelWidth = rt.rect.width;
-        float panelHeight = rt.rect.height;
-
-        if (targetPos.x + panelWidth > Screen.width)
-        {
-            targetPos.x = mousePos.x - panelWidth - 10f;
-        }
-        if (targetPos.y - panelHeight < 0)
-        {
-            targetPos.y = mousePos.y + panelHeight + 10f;
-        }
-
-        rt.position = targetPos;
+        UIKit.PlaceNearPointer(tooltipPanel.GetComponent<RectTransform>(), inputService.PointerPosition);
     }
 
     private void CreateTooltipUI()
     {
-        bool isPortrait = Screen.height > Screen.width;
-
-        // Create a screen-space overlay canvas for the tooltip
-        GameObject canvasObj = new GameObject("MoveExplanationCanvas");
-        canvasObj.transform.SetParent(transform);
-
-        tooltipCanvas = canvasObj.AddComponent<Canvas>();
-        tooltipCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        tooltipCanvas.sortingOrder = 100; // Render on top
-
-        CanvasScaler scaler = canvasObj.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
-        scaler.matchWidthOrHeight = isPortrait ? 0f : 0.5f; // Match width on portrait for better scaling
-
-        canvasObj.AddComponent<GraphicRaycaster>();
-
-        // Create tooltip panel
-        tooltipPanel = new GameObject("TooltipPanel");
-        tooltipPanel.transform.SetParent(canvasObj.transform);
-
-        RectTransform panelRT = tooltipPanel.AddComponent<RectTransform>();
-        panelRT.pivot = new Vector2(0, 1); // Top-left pivot
-
-        // Background image
-        Image bg = tooltipPanel.AddComponent<Image>();
-        bg.color = new Color(0.1f, 0.1f, 0.1f, 0.95f); // Dark semi-transparent
-
-        // Horizontal layout for padding - larger padding on mobile
-        HorizontalLayoutGroup hlg = tooltipPanel.AddComponent<HorizontalLayoutGroup>();
-        int pad = isPortrait ? 16 : 12;
-        int padV = isPortrait ? 12 : 8;
-        hlg.padding = new RectOffset(pad, pad, padV, padV);
-        hlg.childForceExpandWidth = false;
-        hlg.childForceExpandHeight = false;
-
-        ContentSizeFitter csf = tooltipPanel.AddComponent<ContentSizeFitter>();
-        csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-        csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-        // Text - larger font on mobile for readability
-        GameObject textObj = new GameObject("TooltipText");
-        textObj.transform.SetParent(tooltipPanel.transform);
-
-        RectTransform textRT = textObj.AddComponent<RectTransform>();
-        textRT.anchorMin = Vector2.zero;
-        textRT.anchorMax = Vector2.one;
-
-        tooltipText = textObj.AddComponent<Text>();
-        tooltipText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        tooltipText.fontSize = isPortrait ? 22 : 16;
-        tooltipText.color = Color.white;
-        tooltipText.alignment = TextAnchor.MiddleLeft;
-        tooltipText.horizontalOverflow = HorizontalWrapMode.Wrap;
-        tooltipText.verticalOverflow = VerticalWrapMode.Overflow;
-
-        // Set max width for text - wider on portrait to use available space
-        LayoutElement le = textObj.AddComponent<LayoutElement>();
-        le.preferredWidth = isPortrait ? 260 : 300;
+        RectTransform r = UIKit.Rect(UIKit.Hud.transform, "MoveExplanation", Vector2.zero, Vector2.zero, new Vector2(0, 1), Vector2.zero, new Vector2(400, 60));
+        UIKit.Panel(r, UIKit.DangerEdge, .96f).raycastTarget = false; tooltipPanel = r.gameObject;
+        UIKit.Column(r, 0, 16); UIKit.FitHeight(r);
+        tooltipText = UIKit.Label(r, "TooltipText", "", 25, UIKit.Ink);
     }
 
     /// <summary>

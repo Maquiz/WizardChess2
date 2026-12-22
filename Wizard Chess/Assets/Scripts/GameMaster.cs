@@ -72,6 +72,29 @@ public class GameMaster : MonoBehaviour
     public int turnNumber = 0;
     public bool isDraftPhase = false;
 
+    /// <summary>Set when a player gives up, so the result screen does not claim a checkmate.</summary>
+    [HideInInspector]
+    public bool endedByResignation = false;
+
+    /// <summary>True while pieces are still moving or being taken. Neither side may act until the board has settled.</summary>
+    public bool BoardBusy
+    {
+        get
+        {
+            return (multiStepController != null && multiStepController.IsExecutingMultiStep)
+                || (ElementalWorld.Instance != null && ElementalWorld.Instance.Busy);
+        }
+    }
+
+    public bool IsGameOver
+    {
+        get
+        {
+            return currentGameState == GameState.WhiteWins || currentGameState == GameState.BlackWins
+                || currentGameState == GameState.Stalemate || currentGameState == GameState.Draw;
+        }
+    }
+
     // Online multiplayer
     [HideInInspector]
     public NetworkGameController networkController;
@@ -81,7 +104,7 @@ public class GameMaster : MonoBehaviour
     public InGameMenuUI inGameMenuUI;
 
     /// <summary>
-    /// Set by DeckBasedSetup/FireVsEarthSetup when elements are applied.
+    /// Set by DeckBasedSetup when elements are applied.
     /// Blocks input and RPC processing until the board is fully initialized.
     /// </summary>
     [HideInInspector]
@@ -115,9 +138,8 @@ public class GameMaster : MonoBehaviour
             return hiddenIsland;
         }
 
-        if (cam.orthographic)
         {
-            // For orthographic camera (top-down view), raycast to find world position
+            // Follow the pointer across the board's own plane, in the angled and the top-down view alike
             Ray ray = cam.ScreenPointToRay(screenPos);
             // Project ray onto the target Y plane
             if (Mathf.Abs(ray.direction.y) > 0.001f)
@@ -132,20 +154,7 @@ public class GameMaster : MonoBehaviour
                     }
                 }
             }
-            // Fallback: use simpler conversion
-            Vector3 simple = cam.ScreenToWorldPoint(new Vector3(screenPos.x, screenPos.y, cam.nearClipPlane + 1f));
-            simple.y = targetWorldY;
-            return simple;
-        }
-        else
-        {
-            // For perspective camera, use standard conversion with Z depth
-            Vector3 worldPos = cam.ScreenToWorldPoint(new Vector3(screenPos.x, screenPos.y, 8.5f));
-            if (float.IsNaN(worldPos.x) || float.IsNaN(worldPos.y) || float.IsNaN(worldPos.z))
-            {
-                return hiddenIsland;
-            }
-            return worldPos;
+            return hiddenIsland;
         }
     }
 
@@ -177,6 +186,15 @@ public class GameMaster : MonoBehaviour
         // Initialize screen orientation lock for mobile
         ScreenOrientationLock.Initialize();
 
+        // Camera views (keys 1/2/3): the scene may have no controller, or one that is switched off
+        CameraMove view = FindFirstObjectByType<CameraMove>();
+        if (view == null && Camera.main != null) view = Camera.main.gameObject.AddComponent<CameraMove>();
+        if (view != null)
+        {
+            view.C = Camera.main.transform;
+            view.enabled = true;
+        }
+
         // Initialize board state manager
         boardState = new BoardState();
         currentGameState = GameState.Playing;
@@ -197,27 +215,27 @@ public class GameMaster : MonoBehaviour
             networkController.Init(this);
         }
 
-        // Element setup: use deck system if configured by menu, else default Fire vs Earth
-        if (MatchConfig.useDeckSystem && MatchConfig.draftData != null)
+        // Element setup: decks chosen in the menu, or Fire vs Ice when the Board scene is played directly
+        DraftData armies = MatchConfig.useDeckSystem ? MatchConfig.draftData : null;
+        if (armies == null)
         {
-            DeckBasedSetup deckSetup = this.gameObject.AddComponent<DeckBasedSetup>();
-            deckSetup.Init(this, MatchConfig.draftData);
+            armies = new DraftData();
+            for (int i = 0; i < 16; i++)
+            {
+                armies.SetElement(ChessConstants.WHITE, i, ChessConstants.ELEMENT_FIRE);
+                armies.SetElement(ChessConstants.BLACK, i, ChessConstants.ELEMENT_ICE);
+            }
         }
-        else
-        {
-            FireVsEarthSetup setup = this.gameObject.AddComponent<FireVsEarthSetup>();
-            setup.Init(this);
-        }
+        this.gameObject.AddComponent<DeckBasedSetup>().Init(this, armies);
 
         // Tooltip UI for mouse-over piece info
         this.gameObject.AddComponent<PieceTooltipUI>();
 
-        // Ability mode visual indicator
-        this.gameObject.AddComponent<AbilityModeUI>();
-
-        // Check banner and game over UI
-        this.gameObject.AddComponent<CheckBannerUI>();
+        // Turn, check and ability banner; selected piece panel; result screen
+        this.gameObject.AddComponent<TurnBannerUI>();
+        this.gameObject.AddComponent<SelectedPieceUI>();
         this.gameObject.AddComponent<GameOverUI>();
+        this.gameObject.AddComponent<KingDrama>();
 
         // In-game pause menu
         inGameMenuUI = this.gameObject.AddComponent<InGameMenuUI>();
@@ -226,7 +244,6 @@ public class GameMaster : MonoBehaviour
         if (PlatformDetector.IsMobile)
         {
             this.gameObject.AddComponent<MobileCameraControls>();
-            this.gameObject.AddComponent<MobileAbilityButton>();
         }
 
         // Move explanation tooltip (shows why moves are invalid)
@@ -291,8 +308,15 @@ public class GameMaster : MonoBehaviour
 
 
     //Game LOOP
+    private bool chainRunning;
+
     void Update()
     {
+        // A chain ability keeps capturing after the turn has passed, so judge check and mate again once it ends
+        bool chain = multiStepController != null && multiStepController.IsExecutingMultiStep;
+        if (chainRunning && !chain && !IsGameOver) EvaluateGameState();
+        chainRunning = chain;
+
         // Don't allow moves if game is over, in draft phase, or setup isn't complete
         if (isDraftPhase) return;
         if (!isSetupComplete) return;
@@ -324,8 +348,8 @@ public class GameMaster : MonoBehaviour
             return;
         }
 
-        // Block input during multi-step move execution
-        if (multiStepController != null && multiStepController.IsExecutingMultiStep)
+        // Wait for moves, chains and takedowns to finish
+        if (BoardBusy)
         {
             return;
         }
@@ -339,6 +363,9 @@ public class GameMaster : MonoBehaviour
         Vector3 pointerPos = inputService.PointerPosition;
         bool primaryActionThisFrame = inputService.PrimaryActionThisFrame;
         bool secondaryActionThisFrame = inputService.SecondaryActionThisFrame;
+
+        // A click on a button or panel must not also land on the board behind it
+        if ((primaryActionThisFrame || secondaryActionThisFrame) && UIKit.PointerOverHud(pointerPos)) return;
 
         RaycastHit hit;
         Ray ray = Camera.main.ScreenPointToRay(pointerPos);
@@ -405,7 +432,7 @@ public class GameMaster : MonoBehaviour
                     swapUIIcon(MouseUI.CANTMOVE);
                     if (primaryActionThisFrame)
                     {
-                        Debug.Log("[Ability] Invalid target. Click a highlighted square, or press Q / right-click to cancel.");
+                        TurnBannerUI.Notice("Pick one of the highlighted squares");
                         HapticFeedback.ErrorVibrate();
                     }
                 }
@@ -463,12 +490,13 @@ public class GameMaster : MonoBehaviour
                         {
                             selectedPiece.hideMovesHelper();
                             deSelectPiece();
-                            bool canSelect = p.elementalPiece == null || !p.elementalPiece.IsStunned();
+                            bool canSelect = p.elementalPiece == null || !p.elementalPiece.CannotMove();
                             if (canSelect)
                             {
                                 selectPiece(p.gameObject.transform, p);
                                 HapticFeedback.SelectionVibrate();
                             }
+                            else TurnBannerUI.Notice(CannotMoveMessage(p));
                         }
                     }
 
@@ -558,13 +586,17 @@ public class GameMaster : MonoBehaviour
                         }
                         else
                         {
-                            string status = p.elementalPiece.IsStunned() ? "stunned" : "frozen";
-                            Debug.Log(p.printPieceName() + " is " + status + " and cannot move!");
+                            TurnBannerUI.Notice(CannotMoveMessage(p));
                         }
                     }
                 }
             }
         }
+    }
+
+    private static string CannotMoveMessage(PieceMove p)
+    {
+        return "That " + PieceIndexHelper.GetPieceTypeName(p.piece).ToLower() + " is " + (p.elementalPiece.IsStunned() ? "stunned" : "frozen") + " and can't move";
     }
 
     /// <summary>
@@ -672,6 +704,8 @@ public class GameMaster : MonoBehaviour
         }
 
         // Execute capture
+        if (ElementalWorld.Instance != null)
+            ElementalWorld.Instance.AttackerElement = attacker.elementalPiece != null ? attacker.elementalPiece.elementId : ChessConstants.ELEMENT_NONE;
         takePiece(defender);
 
         // After capture hooks
@@ -744,6 +778,7 @@ public class GameMaster : MonoBehaviour
     //Game Piece Control
     public void deSelectPiece()
     {
+        SetSelectedLook(selectedPiece, false);
         //only works for 2 colors
         selectedPiece = null;
         swapUIIcon(MouseUI.START);
@@ -753,11 +788,19 @@ public class GameMaster : MonoBehaviour
         lr.enabled = false;
     }
 
+    private static void SetSelectedLook(PieceMove p, bool on)
+    {
+        ElementalPieceVisual v = p != null ? p.GetComponent<ElementalPieceVisual>() : null;
+        if (v != null) v.Selected = on;
+    }
+
     public void selectPiece(Transform t, PieceMove piece)
     {
         lr.enabled = true;
         isPieceSelected = true;
-        selectedUI.setTransformPosition(t.position);
+        if (ElementalWorld.Instance == null) selectedUI.setTransformPosition(t.position);
+        SetSelectedLook(selectedPiece, false);
+        SetSelectedLook(piece, true);
         selectedPiece = piece;
         selectedPiece.createPieceMoves(selectedPiece.piece);
         selectedPiece.printMovesList();
@@ -884,8 +927,8 @@ public class GameMaster : MonoBehaviour
     void setUpLine()
     {
         lr.alignment = LineAlignment.View;
-        lr.endWidth = 0.50f;
-        lr.startWidth = 0.5f;
+        lr.endWidth = 0.09f;
+        lr.startWidth = 0.16f;
         lr.positionCount = 2;
         // Line starts from the selected piece's world position
         if (selectedPiece != null)
@@ -893,11 +936,19 @@ public class GameMaster : MonoBehaviour
             Vector3 piecePos = selectedPiece.transform.position;
             lr.SetPosition(0, new Vector3(piecePos.x, piecePos.y + 0.5f, piecePos.z));
         }
-        lr.material = lineMaterial;
+        if (ElementalWorld.Instance != null)
+        {
+            lr.sharedMaterial = ElementalWorld.Instance.LineMaterial;
+            lr.startColor = lr.endColor = ElementalStyle.WhiteArmy;
+        }
+        else lr.material = lineMaterial;
     }
 
     void swapUIIcon(MouseUI m)
     {
+        // The elemental board shows selection and targets on the squares themselves, not with cursor icons
+        if (ElementalWorld.Instance != null) m = MouseUI.START;
+
         // For START mode, just hide everything - no pointer position needed
         if (m == MouseUI.START)
         {
@@ -940,11 +991,14 @@ public class GameMaster : MonoBehaviour
     /// <summary>
     /// Evaluate game state after each move to detect check, checkmate, or stalemate.
     /// </summary>
+    private int judgedTurn = -1;
+
     private void EvaluateGameState()
     {
         if (boardState == null) return;
 
         int nextPlayer = currentMove;
+        GameState before = currentGameState; int judgedBefore = judgedTurn; judgedTurn = turnNumber;
         bool inCheck = boardState.IsKingInCheck(nextPlayer);
         bool hasLegalMoves = HasAnyLegalMoves(nextPlayer);
 
@@ -955,14 +1009,14 @@ public class GameMaster : MonoBehaviour
                 ? GameState.BlackWins
                 : GameState.WhiteWins;
             string winner = (nextPlayer == ChessConstants.WHITE) ? "Black" : "White";
-            GameLogUI.LogEvent("<color=#FF4444>CHECKMATE! " + winner + " wins.</color>");
+            GameLogUI.LogEvent("<color=#FF8F80>CHECKMATE! " + winner + " wins.</color>");
             OnGameOver();
         }
         else if (!inCheck && !hasLegalMoves)
         {
             // Stalemate
             currentGameState = GameState.Stalemate;
-            GameLogUI.LogEvent("<color=#FFAA44>STALEMATE — Draw.</color>");
+            GameLogUI.LogEvent("<color=#FFE9B8>STALEMATE — Draw.</color>");
             OnGameOver();
         }
         else if (inCheck)
@@ -971,7 +1025,7 @@ public class GameMaster : MonoBehaviour
                 ? GameState.WhiteInCheck
                 : GameState.BlackInCheck;
             string checkedSide = (nextPlayer == ChessConstants.WHITE) ? "White" : "Black";
-            GameLogUI.LogEvent("<color=#FF6666>CHECK! " + checkedSide + " king is in check.</color>");
+            if (before != currentGameState || judgedBefore != turnNumber) GameLogUI.LogEvent("<color=#FF8F80>CHECK! " + checkedSide + " king is in check.</color>");
             Debug.Log("CHECK! " + checkedSide + " king is in check.");
         }
         else

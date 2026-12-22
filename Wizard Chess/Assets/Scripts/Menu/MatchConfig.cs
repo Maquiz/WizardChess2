@@ -10,7 +10,7 @@ public static class MatchConfig
     public static DraftData draftData;
 
     /// <summary>
-    /// When true, Board scene uses DeckBasedSetup. When false, falls back to FireVsEarthSetup.
+    /// When true, Board scene uses DeckBasedSetup. When false, uses Fire vs Ice.
     /// </summary>
     public static bool useDeckSystem = false;
 

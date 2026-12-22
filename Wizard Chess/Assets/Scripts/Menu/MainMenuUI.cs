@@ -1,567 +1,189 @@
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.SceneManagement;
-using UnityEngine.InputSystem.UI;
 
 /// <summary>
-/// Root menu controller for the MainMenu scene.
-/// Manages 6 panels: Title, DeckSelect, DeckEditor, PieceExamine, AIMatch, OnlineMatch.
-/// Creates Canvas + EventSystem at runtime.
+/// Root of the MainMenu scene. Owns the title, how-to-play, deck, reference, AI and online screens and shows one at a time.
+/// Everything is created at runtime with UIKit.
 /// </summary>
 public class MainMenuUI : MonoBehaviour
 {
-    // Runtime-created UI
     private Canvas canvas;
-    private GameObject canvasObj;
-    private GameObject eventSystemObj;
-
-    // Panel references
-    private GameObject titlePanel;
-    private GameObject howToPlayPanel;
+    private Image shade;
+    private GameObject titlePanel, howToPlayPanel;
     private DeckSelectPanel deckSelectPanel;
     private DeckEditorPanel deckEditorPanel;
     private PieceExaminePanel pieceExaminePanel;
     private AIMatchPanel aiMatchPanel;
-    private GameObject aiMatchPanelObj;
     private OnlineMatchPanel onlineMatchPanel;
-    private GameObject onlineMatchPanelObj;
     private SettingsUI settingsUI;
-
-    // Shared data
+    private Button firstButton;
     private DeckSaveData deckData;
 
     void Start()
     {
         deckData = DeckPersistence.Load();
-        CreateCanvas();
+        canvas = UIKit.NewCanvas("MenuCanvas", 100);
+        CreateBackdrop();
         CreateTitlePanel();
         CreateHowToPlayPanel();
-        CreateDeckSelectPanel();
-        CreateDeckEditorPanel();
-        CreatePieceExaminePanel();
-        CreateAIMatchPanel();
-        CreateOnlineMatchPanel();
-        CreateSettingsUI();
-
+        deckSelectPanel = AddPanel<DeckSelectPanel>(); deckSelectPanel.Init(this);
+        deckEditorPanel = AddPanel<DeckEditorPanel>(); deckEditorPanel.Init(this);
+        pieceExaminePanel = AddPanel<PieceExaminePanel>(); pieceExaminePanel.Init(this);
+        aiMatchPanel = AddPanel<AIMatchPanel>(); aiMatchPanel.Init(this);
+        onlineMatchPanel = AddPanel<OnlineMatchPanel>(); onlineMatchPanel.Init(this);
+        settingsUI = gameObject.AddComponent<SettingsUI>(); settingsUI.Init(canvas, ReturnFromSettings);
         ShowTitlePanel();
     }
 
-    private void CreateCanvas()
+    private T AddPanel<T>() where T : MonoBehaviour
     {
-        canvasObj = new GameObject("MenuCanvas");
-        canvas = canvasObj.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 100;
-
-        CanvasScaler scaler = canvasObj.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
-        scaler.matchWidthOrHeight = 0.5f;
-
-        canvasObj.AddComponent<GraphicRaycaster>();
-
-        // EventSystem (uses New Input System's UI input module)
-        if (UnityEngine.EventSystems.EventSystem.current == null)
-        {
-            eventSystemObj = new GameObject("EventSystem");
-            eventSystemObj.AddComponent<UnityEngine.EventSystems.EventSystem>();
-            eventSystemObj.AddComponent<InputSystemUIInputModule>();
-        }
+        RectTransform r = UIKit.Fill(canvas.transform, typeof(T).Name); r.gameObject.SetActive(false);
+        return r.gameObject.AddComponent<T>();
     }
 
-    // ========== Panel Show/Hide ==========
+    // ========== Showing screens ==========
+
+    /// <summary>Show one screen and hide the rest. The artwork stays behind all of them, dimmed except on the title.</summary>
+    private void Only(GameObject shown)
+    {
+        foreach (GameObject g in new[] { titlePanel, howToPlayPanel, deckSelectPanel.gameObject, deckEditorPanel.gameObject, pieceExaminePanel.gameObject, aiMatchPanel.gameObject, onlineMatchPanel.gameObject })
+            g.SetActive(g == shown);
+        shade.enabled = shown != titlePanel;
+    }
 
     public void ShowTitlePanel()
     {
-        titlePanel.SetActive(true);
-        if (howToPlayPanel != null) howToPlayPanel.SetActive(false);
-        deckSelectPanel.gameObject.SetActive(false);
-        deckEditorPanel.gameObject.SetActive(false);
-        pieceExaminePanel.gameObject.SetActive(false);
-        if (aiMatchPanelObj != null) aiMatchPanelObj.SetActive(false);
-        if (onlineMatchPanelObj != null) onlineMatchPanelObj.SetActive(false);
+        Only(titlePanel);
         if (settingsUI != null) settingsUI.Hide();
+        UIKit.Focus(firstButton);
     }
 
-    public void ShowHowToPlayPanel()
-    {
-        titlePanel.SetActive(false);
-        howToPlayPanel.SetActive(true);
-    }
+    public void ShowHowToPlayPanel() { Only(howToPlayPanel); UIKit.Focus(howToPlayPanel.GetComponentInChildren<Button>()); }
+    public void ShowDeckSelectPanel() { Only(deckSelectPanel.gameObject); deckSelectPanel.Open(deckData); }
+    public void ShowDeckEditorPanel(int slotIndex) { Only(deckEditorPanel.gameObject); deckEditorPanel.Open(slotIndex, deckData); }
+    public void ShowAIMatchPanel() { Only(aiMatchPanel.gameObject); aiMatchPanel.Open(deckData); }
+    public void ShowOnlineMatchPanel() { Only(onlineMatchPanel.gameObject); onlineMatchPanel.Open(deckData); }
+    public void ShowPieceExaminePanel(int element = -1, int pieceType = -1) { Only(pieceExaminePanel.gameObject); pieceExaminePanel.Open(element, pieceType); }
 
-    public void ReturnFromHowToPlay()
+    public void ShowPieceExamineFromEditor(int element, int pieceType)
     {
-        ShowTitlePanel();
-    }
-
-    public void ShowDeckSelectPanel()
-    {
-        titlePanel.SetActive(false);
-        deckSelectPanel.gameObject.SetActive(true);
-        deckEditorPanel.gameObject.SetActive(false);
-        pieceExaminePanel.gameObject.SetActive(false);
-        deckSelectPanel.Open(deckData);
-    }
-
-    public void ShowDeckEditorPanel(int slotIndex)
-    {
-        titlePanel.SetActive(false);
-        deckSelectPanel.gameObject.SetActive(false);
-        deckEditorPanel.gameObject.SetActive(true);
-        pieceExaminePanel.gameObject.SetActive(false);
-        deckEditorPanel.Open(slotIndex, deckData);
-    }
-
-    public void ShowPieceExaminePanel(int preselectedElement = -1, int preselectedPieceType = -1)
-    {
-        titlePanel.SetActive(false);
-        deckSelectPanel.gameObject.SetActive(false);
-        deckEditorPanel.gameObject.SetActive(false);
-        pieceExaminePanel.gameObject.SetActive(true);
-        pieceExaminePanel.Open(preselectedElement, preselectedPieceType);
-    }
-
-    public void ShowPieceExamineFromEditor(int preselectedElement, int preselectedPieceType)
-    {
-        // Show examine panel but allow returning to editor
-        pieceExaminePanel.gameObject.SetActive(true);
         pieceExaminePanel.SetReturnToEditor(true);
-        pieceExaminePanel.Open(preselectedElement, preselectedPieceType);
+        ShowPieceExaminePanel(element, pieceType);
     }
 
-    public void ReturnToDeckEditor()
-    {
-        pieceExaminePanel.gameObject.SetActive(false);
-        deckEditorPanel.gameObject.SetActive(true);
-    }
+    public void ReturnToDeckEditor() { Only(deckEditorPanel.gameObject); }
+    public void ShowSettings() { settingsUI.Show(); }
+    public void ReturnFromSettings() { UIKit.Focus(firstButton); }
+    public void ReturnFromHowToPlay() { ShowTitlePanel(); }
+    public void ReturnFromDeckSelect() { ShowTitlePanel(); }
+    public void ReturnFromPieceExamine() { ShowTitlePanel(); }
+    public void ReturnFromAIMatch() { ShowTitlePanel(); }
+    public void ReturnFromOnlineMatch() { ShowTitlePanel(); }
 
     public void ReturnFromDeckEditor()
     {
-        // Reload data in case it was saved
         deckData = DeckPersistence.Load();
         ShowTitlePanel();
     }
 
-    public void ReturnFromDeckSelect()
+    public DeckSaveData GetDeckData() { return deckData; }
+    public void ReloadDeckData() { deckData = DeckPersistence.Load(); }
+
+    // ========== Building ==========
+
+    /// <summary>Page frame shared by every screen but the title: heading, Back button, and the content area it returns.</summary>
+    public static RectTransform Page(Transform parent, string heading, UnityEngine.Events.UnityAction onBack)
     {
-        ShowTitlePanel();
+        RectTransform page = UIKit.Fill(parent, "Page");
+        float side = UIKit.Portrait ? 48 : 110;
+        Text h = UIKit.Label(page, "Heading", heading, UIKit.Portrait ? 48 : 60, UIKit.Gold, TextAnchor.MiddleLeft, false, true);
+        RectTransform hr = (RectTransform)h.transform; hr.anchorMin = new Vector2(0, 1); hr.anchorMax = Vector2.one; hr.pivot = new Vector2(.5f, 1); hr.offsetMin = new Vector2(side, -140); hr.offsetMax = new Vector2(-side - 200, -44);
+        h.resizeTextForBestFit = true; h.resizeTextMaxSize = h.fontSize; h.resizeTextMinSize = 28;
+        Button b = UIKit.Button(page, "BackButton", "Back", ButtonStyle.Plain, onBack);
+        RectTransform r = (RectTransform)b.transform; r.anchorMin = r.anchorMax = r.pivot = Vector2.one; r.anchoredPosition = new Vector2(-side, -58); r.sizeDelta = new Vector2(170, 66);
+        return UIKit.Fill(page, "Content", side, 48, side, 164);
     }
 
-    public void ReturnFromPieceExamine()
+    private void CreateBackdrop()
     {
-        ShowTitlePanel();
+        RectTransform r = UIKit.Fill(canvas.transform, "Backdrop");
+        Image i = r.gameObject.AddComponent<Image>(); i.sprite = UIKit.LoadSprite("Elemental/UI/menu"); i.color = i.sprite != null ? Color.white : new Color(.05f, .03f, .1f);
+        AspectRatioFitter f = r.gameObject.AddComponent<AspectRatioFitter>(); f.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent; f.aspectRatio = 16f / 9f;
+        if (UIKit.Portrait) r.pivot = new Vector2(.72f, .5f); // keep the king and knight in frame on tall screens
+        shade = UIKit.Fill(canvas.transform, "Shade").gameObject.AddComponent<Image>(); shade.color = new Color(.028f, .016f, .062f, .86f); shade.raycastTarget = false;
     }
-
-    public void ShowAIMatchPanel()
-    {
-        titlePanel.SetActive(false);
-        deckSelectPanel.gameObject.SetActive(false);
-        deckEditorPanel.gameObject.SetActive(false);
-        pieceExaminePanel.gameObject.SetActive(false);
-        aiMatchPanelObj.SetActive(true);
-        aiMatchPanel.Open(deckData);
-    }
-
-    public void ReturnFromAIMatch()
-    {
-        ShowTitlePanel();
-    }
-
-    public void ShowOnlineMatchPanel()
-    {
-        titlePanel.SetActive(false);
-        deckSelectPanel.gameObject.SetActive(false);
-        deckEditorPanel.gameObject.SetActive(false);
-        pieceExaminePanel.gameObject.SetActive(false);
-        if (aiMatchPanelObj != null) aiMatchPanelObj.SetActive(false);
-        onlineMatchPanelObj.SetActive(true);
-        onlineMatchPanel.Open(deckData);
-    }
-
-    public void ReturnFromOnlineMatch()
-    {
-        ShowTitlePanel();
-    }
-
-    public void ShowSettings()
-    {
-        titlePanel.SetActive(false);
-        if (settingsUI != null) settingsUI.Show();
-    }
-
-    public void ReturnFromSettings()
-    {
-        ShowTitlePanel();
-    }
-
-    public DeckSaveData GetDeckData()
-    {
-        return deckData;
-    }
-
-    public void ReloadDeckData()
-    {
-        deckData = DeckPersistence.Load();
-    }
-
-    // ========== Panel Creation ==========
 
     private void CreateTitlePanel()
     {
-        titlePanel = new GameObject("TitlePanel");
-        titlePanel.transform.SetParent(canvas.transform, false);
+        bool tall = UIKit.Portrait;
+        RectTransform p = UIKit.Fill(canvas.transform, "TitlePanel"); titlePanel = p.gameObject;
+        RectTransform band = tall ? UIKit.Fill(p, "Band") : UIKit.Rect(p, "Band", Vector2.zero, new Vector2(.52f, 1), new Vector2(0, .5f), Vector2.zero, Vector2.zero);
+        Image dark = band.gameObject.AddComponent<Image>(); dark.color = new Color(.028f, .016f, .062f, tall ? .42f : .94f); dark.raycastTarget = false; if (!tall) dark.sprite = UIKit.FadeRight;
 
-        RectTransform rt = titlePanel.AddComponent<RectTransform>();
-        rt.anchorMin = Vector2.zero;
-        rt.anchorMax = Vector2.one;
-        rt.offsetMin = Vector2.zero;
-        rt.offsetMax = Vector2.zero;
+        RectTransform col = tall ? UIKit.Rect(p, "Menu", new Vector2(.5f, 0), new Vector2(.5f, 1), new Vector2(.5f, .5f), Vector2.zero, new Vector2(760, -120))
+            : UIKit.Rect(p, "Menu", Vector2.zero, new Vector2(0, 1), new Vector2(0, .5f), new Vector2(104, 0), new Vector2(486, -90));
+        UIKit.Column(col, 13, 0, TextAnchor.MiddleLeft);
+        Glow(UIKit.Label(col, "TitleA", "Wizard", tall ? 124 : 104, new Color(1f, .914f, .72f), TextAnchor.MiddleLeft, false, true), UIKit.FireEdge);
+        Text b = UIKit.Label(col, "TitleB", "Chess", tall ? 124 : 104, new Color(.89f, .97f, 1f), TextAnchor.MiddleLeft, false, true); Glow(b, new Color(.2f, .55f, 1f));
+        UIKit.Label(col, "Tagline", "Choose your elements", 34, UIKit.Ink);
+        UIKit.Item(col, "Gap", 6);
+        firstButton = Entry(col, "Play match", ButtonStyle.Primary, ShowDeckSelectPanel, ChessConstants.ELEMENT_FIRE);
+        Entry(col, "Play vs AI", ButtonStyle.Plain, ShowAIMatchPanel, ChessConstants.ELEMENT_LIGHTNING);
+        Entry(col, "Play online", ButtonStyle.Cool, ShowOnlineMatchPanel, ChessConstants.ELEMENT_ICE);
+        Entry(col, "Manage decks", ButtonStyle.Plain, () => ShowDeckEditorPanel(0), ChessConstants.ELEMENT_EARTH);
+        Entry(col, "Examine pieces", ButtonStyle.Plain, () => ShowPieceExaminePanel(), ChessConstants.ELEMENT_SHADOW);
+        Entry(col, "How to play", ButtonStyle.Plain, ShowHowToPlayPanel, 0);
+        Entry(col, "Settings", ButtonStyle.Plain, ShowSettings, 0);
+        Entry(col, "Quit", ButtonStyle.Danger, Quit, 0);
+    }
 
-        // Background
-        Image bg = titlePanel.AddComponent<Image>();
-        bg.color = new Color(0.08f, 0.06f, 0.14f, 1f);
+    private static Button Entry(Transform parent, string label, ButtonStyle style, UnityEngine.Events.UnityAction action, int element)
+    {
+        Button b = UIKit.Button(parent, label.Replace(" ", "") + "Button", label, style, action, element, 31, UIKit.Portrait ? 88 : 64);
+        b.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleLeft; UIKit.LabelOf(b).alignment = TextAnchor.MiddleLeft;
+        return b;
+    }
 
-        // Scale for portrait/mobile
-        bool isPortrait = Screen.height > Screen.width;
-        int titleSize = isPortrait ? 36 : 48;
-        int subtitleSize = isPortrait ? 16 : 20;
-        Vector2 buttonSize = isPortrait ? new Vector2(260, 46) : new Vector2(280, 40);
-        float buttonY = isPortrait ? 0.62f : 0.56f;
-        float buttonStep = isPortrait ? -0.058f : -0.065f;
+    private static void Glow(Text t, Color c)
+    {
+        for (int i = 0; i < 2; i++) { Shadow s = t.gameObject.AddComponent<Outline>(); s.effectColor = new Color(c.r, c.g, c.b, i == 0 ? .55f : .16f); s.effectDistance = Vector2.one * (i == 0 ? 1.6f : 5f); }
+        t.lineSpacing = .8f;
+    }
 
-        // Title text
-        GameObject titleObj = CreateText(titlePanel.transform, "TitleText",
-            "WIZARD CHESS", titleSize, FontStyle.Bold, Color.white,
-            new Vector2(0.5f, isPortrait ? 0.82f : 0.75f), new Vector2(0.5f, 0.5f), new Vector2(600, 80));
-
-        // Subtitle
-        GameObject subtitleObj = CreateText(titlePanel.transform, "SubtitleText",
-            "Choose Your Elements", subtitleSize, FontStyle.Italic, new Color(0.7f, 0.7f, 0.8f),
-            new Vector2(0.5f, isPortrait ? 0.74f : 0.65f), new Vector2(0.5f, 0.5f), new Vector2(400, 40));
-
-        // Buttons
-        CreateButton(titlePanel.transform, "PlayButton", "Play Match",
-            new Vector2(0.5f, buttonY), buttonSize,
-            new Color(0.2f, 0.5f, 0.2f), () => ShowDeckSelectPanel());
-
-        CreateButton(titlePanel.transform, "AIButton", "Play vs AI",
-            new Vector2(0.5f, buttonY + buttonStep), buttonSize,
-            new Color(0.5f, 0.2f, 0.5f), () => ShowAIMatchPanel());
-
-        CreateButton(titlePanel.transform, "OnlineButton", "Play Online",
-            new Vector2(0.5f, buttonY + buttonStep * 2), buttonSize,
-            new Color(0.15f, 0.4f, 0.6f), () => ShowOnlineMatchPanel());
-
-        CreateButton(titlePanel.transform, "ManageDecksButton", "Manage Decks",
-            new Vector2(0.5f, buttonY + buttonStep * 3), buttonSize,
-            new Color(0.3f, 0.3f, 0.6f), () => ShowDeckEditorPanel(0));
-
-        CreateButton(titlePanel.transform, "ExamineButton", "Examine Pieces",
-            new Vector2(0.5f, buttonY + buttonStep * 4), buttonSize,
-            new Color(0.5f, 0.35f, 0.15f), () => ShowPieceExaminePanel());
-
-        CreateButton(titlePanel.transform, "HowToPlayButton", "How to Play",
-            new Vector2(0.5f, buttonY + buttonStep * 5), buttonSize,
-            new Color(0.2f, 0.4f, 0.5f), () => ShowHowToPlayPanel());
-
-        CreateButton(titlePanel.transform, "SettingsButton", "Settings",
-            new Vector2(0.5f, buttonY + buttonStep * 6), buttonSize,
-            new Color(0.4f, 0.4f, 0.45f), () => ShowSettings());
-
-        CreateButton(titlePanel.transform, "QuitButton", "Quit",
-            new Vector2(0.5f, buttonY + buttonStep * 7), buttonSize,
-            new Color(0.5f, 0.15f, 0.15f), () =>
-            {
+    private static void Quit()
+    {
 #if UNITY_EDITOR
-                UnityEditor.EditorApplication.isPlaying = false;
+        UnityEditor.EditorApplication.isPlaying = false;
 #else
-                Application.Quit();
+        Application.Quit();
 #endif
-            });
     }
 
     private void CreateHowToPlayPanel()
     {
-        bool isPortrait = Screen.height > Screen.width;
-
-        howToPlayPanel = new GameObject("HowToPlayPanel");
-        howToPlayPanel.transform.SetParent(canvas.transform, false);
-
-        RectTransform rt = howToPlayPanel.AddComponent<RectTransform>();
-        rt.anchorMin = Vector2.zero;
-        rt.anchorMax = Vector2.one;
-        rt.offsetMin = Vector2.zero;
-        rt.offsetMax = Vector2.zero;
-
-        // Background
-        Image bg = howToPlayPanel.AddComponent<Image>();
-        bg.color = new Color(0.08f, 0.06f, 0.14f, 1f);
-
-        // Scroll view for content
-        GameObject scrollObj = new GameObject("ScrollView");
-        scrollObj.transform.SetParent(howToPlayPanel.transform, false);
-
-        RectTransform scrollRt = scrollObj.AddComponent<RectTransform>();
-        scrollRt.anchorMin = new Vector2(0.05f, 0.12f);
-        scrollRt.anchorMax = new Vector2(0.95f, 0.88f);
-        scrollRt.offsetMin = Vector2.zero;
-        scrollRt.offsetMax = Vector2.zero;
-
-        ScrollRect scrollRect = scrollObj.AddComponent<ScrollRect>();
-        scrollRect.horizontal = false;
-        scrollRect.vertical = true;
-        scrollRect.movementType = ScrollRect.MovementType.Clamped;
-
-        Image scrollBg = scrollObj.AddComponent<Image>();
-        scrollBg.color = new Color(0.1f, 0.08f, 0.16f, 0.8f);
-
-        Mask scrollMask = scrollObj.AddComponent<Mask>();
-        scrollMask.showMaskGraphic = true;
-
-        // Content container
-        GameObject contentObj = new GameObject("Content");
-        contentObj.transform.SetParent(scrollObj.transform, false);
-
-        RectTransform contentRt = contentObj.AddComponent<RectTransform>();
-        contentRt.anchorMin = new Vector2(0f, 1f);
-        contentRt.anchorMax = new Vector2(1f, 1f);
-        contentRt.pivot = new Vector2(0.5f, 1f);
-        contentRt.anchoredPosition = Vector2.zero;
-
-        VerticalLayoutGroup vlg = contentObj.AddComponent<VerticalLayoutGroup>();
-        vlg.padding = new RectOffset(20, 20, 20, 20);
-        vlg.spacing = 15f;
-        vlg.childForceExpandWidth = true;
-        vlg.childForceExpandHeight = false;
-        vlg.childControlWidth = true;
-        vlg.childControlHeight = true;
-
-        ContentSizeFitter csf = contentObj.AddComponent<ContentSizeFitter>();
-        csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-        scrollRect.content = contentRt;
-
-        // Title
-        CreateHelpText(contentObj.transform, "WIZARD CHESS", 28, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-
-        // What is it
-        CreateHelpText(contentObj.transform, "WHAT IS IT?", 18, FontStyle.Bold, new Color(0.9f, 0.7f, 0.3f), TextAnchor.MiddleCenter);
-        CreateHelpText(contentObj.transform, "Chess with elemental powers.\nEach piece has magical abilities based on its element.", 14, FontStyle.Normal, Color.white, TextAnchor.MiddleCenter);
-
-        // How it works
-        CreateHelpText(contentObj.transform, "HOW IT WORKS", 18, FontStyle.Bold, new Color(0.9f, 0.7f, 0.3f), TextAnchor.MiddleCenter);
-        CreateHelpText(contentObj.transform, "1. BUILD YOUR DECK\nChoose 3 elements for your army.\nEach element gives different pieces unique powers.", 14, FontStyle.Normal, Color.white, TextAnchor.MiddleCenter);
-        CreateHelpText(contentObj.transform, "2. PLAY MODES\nLocal Match - Pass & play with a friend\nvs AI - Practice against the computer\nOnline - Match against other players", 14, FontStyle.Normal, Color.white, TextAnchor.MiddleCenter);
-        CreateHelpText(contentObj.transform, "3. GAMEPLAY\nStandard chess rules apply\nPassive abilities trigger automatically\nActive abilities: Press Q (or long-press)\nAbilities have cooldowns", 14, FontStyle.Normal, Color.white, TextAnchor.MiddleCenter);
-
-        // Elements
-        CreateHelpText(contentObj.transform, "ELEMENTS", 18, FontStyle.Bold, new Color(0.9f, 0.7f, 0.3f), TextAnchor.MiddleCenter);
-        CreateHelpText(contentObj.transform, "FIRE - Aggressive, deals damage over time", 14, FontStyle.Normal, new Color(1f, 0.5f, 0.3f), TextAnchor.MiddleCenter);
-        CreateHelpText(contentObj.transform, "LIGHTNING - Speed, teleports and swaps", 14, FontStyle.Normal, new Color(1f, 1f, 0.4f), TextAnchor.MiddleCenter);
-        CreateHelpText(contentObj.transform, "EARTH - Defense, shields and fortifies", 14, FontStyle.Normal, new Color(0.6f, 0.8f, 0.4f), TextAnchor.MiddleCenter);
-
-        // Tips
-        CreateHelpText(contentObj.transform, "TIPS", 18, FontStyle.Bold, new Color(0.9f, 0.7f, 0.3f), TextAnchor.MiddleCenter);
-        CreateHelpText(contentObj.transform, "Start with AI matches to learn abilities\nUse 'Examine Pieces' to see all abilities\nHover over squares to see why moves are blocked", 14, FontStyle.Normal, Color.white, TextAnchor.MiddleCenter);
-
-        // Footer
-        CreateHelpText(contentObj.transform, "Win by checkmate!\nJust like chess, but with magic!", 16, FontStyle.Italic, new Color(0.7f, 0.7f, 0.9f), TextAnchor.MiddleCenter);
-
-        // Back button
-        CreateButton(howToPlayPanel.transform, "BackButton", "Back",
-            new Vector2(0.5f, 0.05f), new Vector2(200, 45),
-            new Color(0.4f, 0.3f, 0.3f), () => ReturnFromHowToPlay());
-
-        howToPlayPanel.SetActive(false);
+        RectTransform root = UIKit.Fill(canvas.transform, "HowToPlayPanel"); howToPlayPanel = root.gameObject;
+        RectTransform area = Page(root, "How to play", ReturnFromHowToPlay);
+        ScrollRect sr; RectTransform c = UIKit.Scroll(area, 26, 8, out sr);
+        bool touch = PlatformDetector.IsMobile;
+        Section(c, "Chess with elemental powers", "Normal chess rules, and checkmate still wins. Every piece also carries an element that gives it one passive and one active ability.");
+        Section(c, "Build an army", "In Manage decks, give each of your 16 pieces an element. Mix them however you like and save up to nine decks.");
+        Section(c, "Use abilities", "Passives work on their own. To cast an active ability, select a piece, " + (touch ? "tap Cast" : "press Q or click Cast") + ", then pick a highlighted square. Casting takes your turn, and the ability then needs a few turns to recharge.");
+        UIKit.Label(c, "Head", "The five elements", 34, UIKit.Gold, TextAnchor.MiddleLeft, true);
+        string[] lines = { "", "Aggressive. Sets squares on fire to block and burn.", "Defensive. Raises stone walls, shields and stuns.", "Fast. Jumps, chains and swaps places.", "Controlling. Freezes and slows the enemy.", "Tricky. Hides, marks and deceives." };
+        for (int e = 1; e <= 5; e++)
+        {
+            RectTransform row = UIKit.Item(c, "Element", 46); UIKit.Row(row, 18);
+            UIKit.Icon(row, UIKit.ElementIcon(e), 40, ElementalStyle.UIColor(e));
+            UIKit.Size(UIKit.Label(row, "Name", AbilityInfo.GetElementName(e), 30, ElementalStyle.UIColor(e), TextAnchor.MiddleLeft, true), -1, 150);
+            UIKit.Size(UIKit.Label(row, "Text", lines[e], 28, UIKit.Ink), -1, -1, 1);
+        }
+        Section(c, "Handy", touch ? "Hold a piece to see its powers. The view buttons switch between White, Black and top-down."
+            : "Point at a piece to see its powers. With a piece selected, point at a square to see why it can't go there. Keys 1, 2 and 3 change the view, right-click cancels, Escape pauses.");
     }
 
-    private void CreateHelpText(Transform parent, string content, int fontSize, FontStyle style, Color color, TextAnchor alignment)
+    private static void Section(Transform parent, string head, string text)
     {
-        GameObject textObj = new GameObject("Text");
-        textObj.transform.SetParent(parent, false);
-
-        RectTransform rt = textObj.AddComponent<RectTransform>();
-
-        Text text = textObj.AddComponent<Text>();
-        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        text.fontSize = fontSize;
-        text.fontStyle = style;
-        text.color = color;
-        text.alignment = alignment;
-        text.text = content;
-        text.horizontalOverflow = HorizontalWrapMode.Wrap;
-        text.verticalOverflow = VerticalWrapMode.Overflow;
-
-        LayoutElement le = textObj.AddComponent<LayoutElement>();
-        le.minHeight = fontSize + 10;
-    }
-
-    private void CreateDeckSelectPanel()
-    {
-        GameObject panelObj = new GameObject("DeckSelectPanel");
-        panelObj.transform.SetParent(canvas.transform, false);
-
-        RectTransform rt = panelObj.AddComponent<RectTransform>();
-        rt.anchorMin = Vector2.zero;
-        rt.anchorMax = Vector2.one;
-        rt.offsetMin = Vector2.zero;
-        rt.offsetMax = Vector2.zero;
-
-        panelObj.AddComponent<Image>().color = new Color(0.08f, 0.06f, 0.14f, 1f);
-
-        deckSelectPanel = panelObj.AddComponent<DeckSelectPanel>();
-        deckSelectPanel.Init(this);
-    }
-
-    private void CreateDeckEditorPanel()
-    {
-        GameObject panelObj = new GameObject("DeckEditorPanel");
-        panelObj.transform.SetParent(canvas.transform, false);
-
-        RectTransform rt = panelObj.AddComponent<RectTransform>();
-        rt.anchorMin = Vector2.zero;
-        rt.anchorMax = Vector2.one;
-        rt.offsetMin = Vector2.zero;
-        rt.offsetMax = Vector2.zero;
-
-        panelObj.AddComponent<Image>().color = new Color(0.08f, 0.06f, 0.14f, 1f);
-
-        deckEditorPanel = panelObj.AddComponent<DeckEditorPanel>();
-        deckEditorPanel.Init(this);
-    }
-
-    private void CreatePieceExaminePanel()
-    {
-        GameObject panelObj = new GameObject("PieceExaminePanel");
-        panelObj.transform.SetParent(canvas.transform, false);
-
-        RectTransform rt = panelObj.AddComponent<RectTransform>();
-        rt.anchorMin = Vector2.zero;
-        rt.anchorMax = Vector2.one;
-        rt.offsetMin = Vector2.zero;
-        rt.offsetMax = Vector2.zero;
-
-        panelObj.AddComponent<Image>().color = new Color(0.08f, 0.06f, 0.14f, 1f);
-
-        pieceExaminePanel = panelObj.AddComponent<PieceExaminePanel>();
-        pieceExaminePanel.Init(this);
-    }
-
-    private void CreateAIMatchPanel()
-    {
-        aiMatchPanelObj = new GameObject("AIMatchPanel");
-        aiMatchPanelObj.transform.SetParent(canvas.transform, false);
-
-        RectTransform rt = aiMatchPanelObj.AddComponent<RectTransform>();
-        rt.anchorMin = Vector2.zero;
-        rt.anchorMax = Vector2.one;
-        rt.offsetMin = Vector2.zero;
-        rt.offsetMax = Vector2.zero;
-
-        aiMatchPanelObj.AddComponent<Image>().color = new Color(0.08f, 0.06f, 0.14f, 1f);
-
-        aiMatchPanel = aiMatchPanelObj.AddComponent<AIMatchPanel>();
-        aiMatchPanel.Init(this);
-    }
-
-    private void CreateOnlineMatchPanel()
-    {
-        onlineMatchPanelObj = new GameObject("OnlineMatchPanel");
-        onlineMatchPanelObj.transform.SetParent(canvas.transform, false);
-
-        RectTransform rt = onlineMatchPanelObj.AddComponent<RectTransform>();
-        rt.anchorMin = Vector2.zero;
-        rt.anchorMax = Vector2.one;
-        rt.offsetMin = Vector2.zero;
-        rt.offsetMax = Vector2.zero;
-
-        onlineMatchPanelObj.AddComponent<Image>().color = new Color(0.08f, 0.06f, 0.14f, 1f);
-
-        onlineMatchPanel = onlineMatchPanelObj.AddComponent<OnlineMatchPanel>();
-        onlineMatchPanel.Init(this);
-    }
-
-    private void CreateSettingsUI()
-    {
-        settingsUI = gameObject.AddComponent<SettingsUI>();
-        settingsUI.Init(canvas, ReturnFromSettings);
-    }
-
-    // ========== UI Helpers ==========
-
-    public static GameObject CreateText(Transform parent, string name, string text,
-        int fontSize, FontStyle style, Color color, Vector2 anchor, Vector2 pivot, Vector2 size)
-    {
-        GameObject obj = new GameObject(name);
-        obj.transform.SetParent(parent, false);
-
-        RectTransform rt = obj.AddComponent<RectTransform>();
-        rt.anchorMin = anchor;
-        rt.anchorMax = anchor;
-        rt.pivot = pivot;
-        rt.anchoredPosition = Vector2.zero;
-        rt.sizeDelta = size;
-
-        Text t = obj.AddComponent<Text>();
-        t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        t.fontSize = fontSize;
-        t.fontStyle = style;
-        t.color = color;
-        t.alignment = TextAnchor.MiddleCenter;
-        t.text = text;
-
-        return obj;
-    }
-
-    public static GameObject CreateButton(Transform parent, string name, string label,
-        Vector2 anchor, Vector2 size, Color bgColor, UnityEngine.Events.UnityAction onClick)
-    {
-        bool isPortrait = Screen.height > Screen.width;
-
-        GameObject btnObj = new GameObject(name);
-        btnObj.transform.SetParent(parent, false);
-
-        RectTransform rt = btnObj.AddComponent<RectTransform>();
-        rt.anchorMin = anchor;
-        rt.anchorMax = anchor;
-        rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = Vector2.zero;
-        rt.sizeDelta = size;
-
-        Image bg = btnObj.AddComponent<Image>();
-        bg.color = bgColor;
-
-        Button btn = btnObj.AddComponent<Button>();
-        btn.targetGraphic = bg;
-
-        // Hover/click colors
-        ColorBlock colors = btn.colors;
-        colors.normalColor = bgColor;
-        colors.highlightedColor = bgColor * 1.2f;
-        colors.pressedColor = bgColor * 0.8f;
-        colors.selectedColor = bgColor;
-        btn.colors = colors;
-
-        btn.onClick.AddListener(onClick);
-
-        // Label - larger font on portrait for better readability
-        GameObject labelObj = new GameObject("Label");
-        labelObj.transform.SetParent(btnObj.transform, false);
-
-        RectTransform labelRt = labelObj.AddComponent<RectTransform>();
-        labelRt.anchorMin = Vector2.zero;
-        labelRt.anchorMax = Vector2.one;
-        labelRt.offsetMin = Vector2.zero;
-        labelRt.offsetMax = Vector2.zero;
-
-        Text t = labelObj.AddComponent<Text>();
-        t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        t.fontSize = isPortrait ? 20 : 18;
-        t.fontStyle = FontStyle.Bold;
-        t.color = Color.white;
-        t.alignment = TextAnchor.MiddleCenter;
-        t.text = label;
-
-        return btnObj;
+        RectTransform s = UIKit.Item(parent, "Section"); UIKit.Column(s, 4);
+        UIKit.Label(s, "Head", head, 34, UIKit.Gold, TextAnchor.MiddleLeft, true); UIKit.Label(s, "Text", text, 28, UIKit.Ink);
     }
 }

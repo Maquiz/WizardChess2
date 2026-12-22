@@ -27,7 +27,7 @@ public class ShadowPawnActive : IActiveAbility
             if (!bs.IsInBounds(piece.curx, ny)) break;
 
             PieceMove target = bs.GetPieceAt(piece.curx, ny);
-            if (target != null && target.color != piece.color)
+            if (target != null && target.color != piece.color && target.piece != ChessConstants.KING)
             {
                 targets.Add(piece.getSquare(piece.curx, ny));
             }
