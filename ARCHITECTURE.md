@@ -1228,7 +1228,6 @@ and times the blow to its landing. **Turns wait for `GameMaster.BoardBusy`** (mo
 | `MainMenuUI.Page` | Heading, Back button and content area for every menu page |
 | `TurnBannerUI` | Turn, check, ability help; `TurnBannerUI.Notice(text)` for short messages. Replaces `CheckBannerUI` and `AbilityModeUI` |
 | `SelectedPieceUI` | Selected piece, abilities and Cast button, mouse and touch. Replaces `MobileAbilityButton` |
-
 | `HudLayout` / `IHudPart` | Rebuilds the match HUD when a device is turned. Match UI components build in `BuildHud()` |
 | `FrameLimiter` | Keeps panels and pages near the centre on ultrawide screens |
 
