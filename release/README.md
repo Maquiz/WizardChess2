@@ -12,6 +12,8 @@ Run `./release/New-PatchNotes.ps1 -Build 3 -Scope Playtest` in PowerShell 7.3 or
 
 The first comparison starts from the adoption revision `3f5dd6ff` in **patch-base.json**. It is a starting point for drafts and cannot establish which uncommitted files shipped. Successful publication saves the next comparison revision locally under **.patches**. Use `-Since <commit>` on a new draft to select another baseline on a different checkout. Keep the generator in sync with the launcher’s **tools/New-PatchNotes.ps1**.
 
+If the adoption revision is absent in a fresh checkout, the generator starts at the commit that introduced **patch-base.json** on that branch. An explicit `-Since` or a publication receipt must resolve locally. Use full history for release work.
+
 ## Verification and approval
 
 The MaxPower Games publisher runs **Check-Release.ps1** against a locally staged, signed build. **criteria.json** pins this game's public key, executable and minimum gameplay checks. Update those checks before staging when the release scope changes.

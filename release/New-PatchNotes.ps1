@@ -26,7 +26,22 @@ foreach ($file in Get-ChildItem -LiteralPath $folder -Filter '*.published.json' 
         $baseline = $receipt
     }
 }
-if (!$Since) { $Since = $baseline.revision }
+if (!$Since) {
+    $Since = $baseline.revision
+    # A release-only push may omit the developer's private source history.
+    # Use the commit that added this project's baseline on a fresh checkout.
+    if (!$baseline.version) {
+        $present = & {
+            $PSNativeCommandUseErrorActionPreference = $false
+            git -C $root rev-parse -q --verify --end-of-options "$Since^{commit}"
+        }
+        if (!$present) {
+            $Since = git -C $root log -1 --format=%H --diff-filter=A -- release/patch-base.json
+            if (!$Since) { throw 'Missing patch history. Specify -Since with a known source commit.' }
+            Write-Host "Using the first patch tooling commit on this checkout: $Since"
+        }
+    }
+}
 $from = git -C $root rev-parse --verify --end-of-options "$Since^{commit}"
 $head = git -C $root rev-parse HEAD
 # Prefer explicitly authored player-facing lines. Otherwise suggest gameplay subjects only.
