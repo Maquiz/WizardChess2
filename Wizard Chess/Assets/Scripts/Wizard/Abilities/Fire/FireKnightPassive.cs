@@ -18,8 +18,9 @@ public class FireKnightPassive : IPassiveAbility
 
     public void OnAfterCapture(PieceMove attacker, PieceMove defender, BoardState bs)
     {
-        int cx = attacker.curx;
-        int cy = attacker.cury;
+        // The attacker has not moved yet when this runs, so measure from the captured piece's square
+        int cx = defender.curx;
+        int cy = defender.cury;
 
         var directions = _params.includeDiagonals ? ChessConstants.KingDirections : ChessConstants.RookDirections;
         foreach (var dir in directions)

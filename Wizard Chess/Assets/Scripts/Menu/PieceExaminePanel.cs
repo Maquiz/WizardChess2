@@ -11,6 +11,8 @@ public class PieceExaminePanel : MonoBehaviour
     private int element = 1, type = 1;
     private GameObject page, cards, effects, typeRow;
     private readonly Button[] tabs = new Button[6], types = new Button[6];
+    private AbilityExampleView passiveExample, activeExample;
+    private GameObject legend;
     private Text passiveName, passiveText, activeName, activeText, cooldown;
 
     public void Init(MainMenuUI menu) { menuUI = menu; }
@@ -46,7 +48,9 @@ public class PieceExaminePanel : MonoBehaviour
         }
         RectTransform k = UIKit.Item(c, "Cards"); cards = k.gameObject;
         if (tall) UIKit.Column(k, 18); else UIKit.Row(k, 18, 0, TextAnchor.UpperLeft).childForceExpandWidth = true;
-        Card(k, "Passive. Always on.", out passiveName, out passiveText); Text foot; foot = Card(k, "Active. Takes your turn.", out activeName, out activeText); cooldown = foot;
+        Card(k, "Passive. Always on.", out passiveName, out passiveText, out passiveExample);
+        cooldown = Card(k, "Active. Takes your turn.", out activeName, out activeText, out activeExample);
+        UIKit.Label(k.parent, "Legend", "Examples: <color=#" + UIKit.Hex(ElementalStyle.WhiteArmy) + ">gold base</color> is your army, <color=#" + UIKit.Hex(ElementalStyle.UIColor(5)) + ">violet base</color> is the enemy.", 24, UIKit.Muted, TextAnchor.MiddleCenter).name = "Legend"; legend = k.parent.Find("Legend").gameObject;
         RectTransform g = UIKit.Item(c, "Effects"); effects = g.gameObject; UIKit.Panel(g, UIKit.PlainEdge); RectTransform list = g; UIKit.Column(g, 14, 28);
         UIKit.Label(list, "H", "On squares", 34, UIKit.Gold, TextAnchor.MiddleLeft, true);
         foreach (SquareEffectType s in new[] { SquareEffectType.Fire, SquareEffectType.StoneWall, SquareEffectType.LightningField, SquareEffectType.Ice, SquareEffectType.ShadowVeil, SquareEffectType.ShadowDecoy })
@@ -57,21 +61,26 @@ public class PieceExaminePanel : MonoBehaviour
         UIKit.Focus(tabs[element - 1]);
     }
 
-    private static Text Card(Transform parent, string kind, out Text name, out Text text)
+    private static Text Card(Transform parent, string kind, out Text name, out Text text, out AbilityExampleView example)
     {
-        RectTransform r = UIKit.Item(parent, "Card", UIKit.Portrait ? 300 : 340, -1, 1); UIKit.Panel(r, UIKit.PlainEdge); UIKit.Column(r, 10, 34);
-        UIKit.Label(r, "Kind", kind, 26, UIKit.Muted); name = UIKit.Label(r, "Name", "", 40, UIKit.Ink, TextAnchor.MiddleLeft, true); text = UIKit.Label(r, "Text", "", 30, UIKit.Ink);
-        return UIKit.Label(r, "Foot", "", 27, UIKit.Gold);
+        bool tall = UIKit.Portrait; float side = tall ? 330 : UIKit.Compact ? 270 : 330;
+        RectTransform r = UIKit.Item(parent, "Card", side + 84, -1, 1); UIKit.Panel(r, UIKit.PlainEdge); UIKit.Row(r, 24, 24, TextAnchor.UpperLeft);
+        RectTransform words = UIKit.Item(r, "Words", -1, -1, 1); UIKit.Column(words, 10);
+        UIKit.Label(words, "Kind", kind, 25, UIKit.Muted); name = UIKit.Label(words, "Name", "", 38, UIKit.Ink, TextAnchor.MiddleLeft, true); text = UIKit.Label(words, "Text", "", 28, UIKit.Ink);
+        Text foot = UIKit.Label(words, "Foot", "", 26, UIKit.Gold);
+        example = AbilityExampleView.Create(r, side);
+        return foot;
     }
 
     private void Refresh()
     {
         for (int i = 0; i < 6; i++) UIKit.Mark(tabs[i], i == 5 ? showEffects : !showEffects && i + 1 == element, i == 5 ? UIKit.Gold : ElementalStyle.UIColor(i + 1));
-        cards.SetActive(!showEffects); typeRow.SetActive(!showEffects); effects.SetActive(showEffects);
+        cards.SetActive(!showEffects); legend.SetActive(!showEffects); typeRow.SetActive(!showEffects); effects.SetActive(showEffects);
         Color c = ElementalStyle.UIColor(element);
         for (int i = 0; i < 6; i++) { UIKit.Mark(types[i], Types[i] == type, c); types[i].transform.Find("Icon").GetComponent<Image>().color = Color.Lerp(Color.white, c, .7f); }
         passiveName.text = AbilityInfo.GetPassiveName(element, type); passiveText.text = AbilityInfo.GetPassiveDescription(element, type); passiveName.color = activeName.color = c;
         activeName.text = AbilityInfo.GetActiveName(element, type); activeText.text = AbilityInfo.GetActiveDescription(element, type);
+        passiveExample.Show(AbilityExampleSet.Find(element, type, false)); activeExample.Show(AbilityExampleSet.Find(element, type, true));
         int cd = AbilityFactory.GetCooldown(element, type); cooldown.text = "Recharges in " + cd + (cd == 1 ? " turn" : " turns");
     }
 

@@ -18,11 +18,11 @@ public class IcePawnPassive : IPassiveAbility
 
     public void OnAfterCapture(PieceMove attacker, PieceMove defender, BoardState bs)
     {
-        // Chill all adjacent enemies
+        // Chill all enemies next to the captured piece's square (the attacker has not moved yet when this runs)
         foreach (var dir in ChessConstants.KingDirections)
         {
-            int nx = attacker.curx + dir.x;
-            int ny = attacker.cury + dir.y;
+            int nx = defender.curx + dir.x;
+            int ny = defender.cury + dir.y;
             if (!bs.IsInBounds(nx, ny)) continue;
 
             PieceMove adjacentPiece = bs.GetPieceAt(nx, ny);

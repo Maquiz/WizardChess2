@@ -10,7 +10,7 @@ using UnityEngine;
 public class PhotonConnectionManager : MonoBehaviourPunCallbacks
 {
 /// <summary>Raise this whenever rules or network messages change, so older builds are not matched with newer ones.</summary>
-    private const string RulesVersion = "2";
+    private const string RulesVersion = "3";
 
     public static PhotonConnectionManager Instance { get; private set; }
 

@@ -8,7 +8,7 @@ using UnityEngine;
 
 /// <summary>
 /// Plays the real scenes from the command line and saves screenshots, so visual changes can be checked without opening the editor.
-/// Unity.exe -batchmode -projectPath ... -executeMethod PlaytestCapture.Run -captureDir DIR [-captureSize 1600x900] [-whiteElement 1] [-blackElement 4] [-mobile 1] [-tour match|hud|menu|castle|soak|takedowns|mate|shapes]
+/// Unity.exe -batchmode -projectPath ... -executeMethod PlaytestCapture.Run -captureDir DIR [-captureSize 1600x900] [-whiteElement 1] [-blackElement 4] [-mobile 1] [-tour match|hud|menu|castle|soak|takedowns|mate|shapes|examples]
 /// Exits 0 on success, 1 when any exception was logged. Never saves a scene.
 /// </summary>
 public static class PlaytestCapture
@@ -97,7 +97,7 @@ public static class PlaytestCapture
         };
         deadline = EditorApplication.timeSinceStartup + 200;
         string tour = Arg("-tour", "match");
-        script = tour == "menu" ? MenuTour() : tour == "hud" ? HudTour() : tour == "castle" ? CastleTour() : tour == "soak" ? SoakTour() : tour == "takedowns" ? TakedownTour() : tour == "mate" ? MateTour() : tour == "shapes" ? ShapesTour() : Script();
+        script = tour == "menu" ? MenuTour() : tour == "hud" ? HudTour() : tour == "castle" ? CastleTour() : tour == "soak" ? SoakTour() : tour == "takedowns" ? TakedownTour() : tour == "mate" ? MateTour() : tour == "shapes" ? ShapesTour() : tour == "examples" ? ExamplesTour() : Script();
         EditorApplication.update += Tick;
     }
 
@@ -162,6 +162,14 @@ public static class PlaytestCapture
         Click("SaveButton"); yield return .1f; Expect(Shows("Saved"), "saving a deck confirms it"); Click("Examine"); yield return .2f; Shot("m5_examine");
         Click("BackButton"); yield return .1f; Expect(Find("SaveButton") != null, "details returns to the deck editor"); Click("BackButton"); yield return .2f;
         Click("ExaminepiecesButton"); yield return .2f; Click("Tab_6"); yield return .2f; Shot("m6_effects"); Click("BackButton"); yield return .2f;
+        // Watch examples play, not only their starting position
+        Click("ExaminepiecesButton"); yield return .1f;
+        foreach (string s in new[] { "1Rook", "1Knight", "2King", "3Pawn", "4Rook", "5King", "5Rook" })
+        {
+            Click("Tab_" + s[0]); foreach (UnityEngine.UI.Button b in UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.None)) if (b.isActiveAndEnabled && b.GetComponentInChildren<UnityEngine.UI.Text>() != null && b.GetComponentInChildren<UnityEngine.UI.Text>().text == s.Substring(1)) { b.onClick.Invoke(); break; }
+            yield return 1.5f; Shot("x_" + s + "_a"); yield return 1.6f; Shot("x_" + s + "_b");
+        }
+        Click("BackButton"); yield return .2f;
         Click("HowtoplayButton"); yield return .2f; Shot("m7_howto"); Click("BackButton"); yield return .2f;
         Click("SettingsButton"); yield return .2f; Shot("m8_settings"); Click("BackButton"); yield return .2f;
         Expect(Find("PlaymatchButton") != null, "back on the title");
@@ -279,6 +287,16 @@ public static class PlaytestCapture
         int[,] c = { { 3, 6, 3, 4 }, { 2, 1, 2, 3 } }; for (int i = 0; i < 2; i++) { yield return Play(gm, c[i, 0], c[i, 1], c[i, 2], c[i, 3], "x"); pending.Clear(); }
         yield return Play(gm, 4, 7, 0, 3, "x") - .75f; pending.Clear();
         Expect(gm.currentGameState == GameState.BlackInCheck, "queen gives check"); Shot("k9_check"); yield return .3f; Shot("k9_check2");
+    }
+
+    /// <summary>Record the ability examples shown in the menu, or check that the stored ones still match the rules.</summary>
+    private static IEnumerator ExamplesTour()
+    {
+        GameMaster gm = UnityEngine.Object.FindFirstObjectByType<GameMaster>();
+        while (!gm.isSetupComplete) yield return .1f;
+        yield return .3f;
+        IEnumerator run = AbilityExampleRecorder.Run(gm, Arg("-write", "0") == "1", Expect);
+        while (run.MoveNext()) yield return run.Current;
     }
 
     private static IEnumerator CastleTour()

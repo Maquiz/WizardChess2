@@ -12,10 +12,7 @@ public class IceKnightPassive : IPassiveAbility
 
     public List<Square> ModifyMoveGeneration(List<Square> moves, PieceMove piece, BoardState bs) => moves;
     public bool OnBeforeCapture(PieceMove attacker, PieceMove defender, BoardState bs) => true;
-    public void OnAfterCapture(PieceMove attacker, PieceMove defender, BoardState bs)
-    {
-        FreezeAdjacentEnemy(attacker, bs);
-    }
+    public void OnAfterCapture(PieceMove attacker, PieceMove defender, BoardState bs) { } // OnAfterMove also runs for captures, once the knight has landed
     public void OnPieceCaptured(PieceMove capturedPiece, PieceMove capturer, BoardState bs) { }
     public void OnTurnStart(int currentTurnColor) { }
 

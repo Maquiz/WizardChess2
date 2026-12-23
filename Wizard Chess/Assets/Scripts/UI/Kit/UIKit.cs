@@ -24,7 +24,7 @@ public static class UIKit
     public static readonly Color Bad = new Color(1f, .56f, .5f);
 
     private static Font title, body, bold;
-    private static Sprite fill, edge, fade, vignette;
+    private static Sprite fill, edge, fade, vignette, disc;
     private static readonly Sprite[] elementIcons = new Sprite[6];
     private static readonly Sprite[] pieceIcons = new Sprite[7];
     private static Canvas hud;
@@ -352,6 +352,18 @@ public static class UIKit
             const int n = 96; Texture2D t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { float u = (x + .5f) / n * 2 - 1, v = (y + .5f) / n * 2 - 1; t.SetPixel(x, y, new Color(1, 1, 1, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.55f, 1.35f, Mathf.Sqrt(u * u + v * v))))); }
             t.Apply(); return vignette = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(.5f, .5f));
+        }
+    }
+
+    /// <summary>Soft-edged white circle.</summary>
+    public static Sprite Disc
+    {
+        get
+        {
+            if (disc != null) return disc;
+            const int n = 64; Texture2D t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) t.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01((n * .5f - 1 - Vector2.Distance(new Vector2(x + .5f, y + .5f), Vector2.one * n * .5f)) * .5f)));
+            t.Apply(); return disc = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(.5f, .5f));
         }
     }
 

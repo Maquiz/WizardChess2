@@ -335,6 +335,7 @@ EndTurn():
 | `IsInBounds` | `(int x, int y) → bool` | Bounds check |
 | `GetAllPieces` | `(int color) → List<PieceMove>` | Get all pieces of a color |
 | `IsSquareAttackedBy` | `(int x, int y, int attackerColor) → bool` | O(1) attack query |
+| `GetAttackers` | `(int x, int y, int attackerColor) → List<PieceMove>` | Every piece attacking a square |
 | `IsKingInCheck` | `(int kingColor) → bool` | Is king in check? |
 | `RecalculateAttacks` | `()` | Rebuild attack maps for both colors |
 | `WouldMoveLeaveKingInCheck` | `(PieceMove piece, int toX, int toY) → bool` | Simulate move to test legality |
@@ -899,7 +900,7 @@ Unchanged from original architecture. See previous documentation.
 #### PieceExaminePanel
 **File:** `Scripts/Menu/PieceExaminePanel.cs`
 **Inherits:** `MonoBehaviour`
-**Role:** Browse all 18 piece-element ability combinations plus an Effects Glossary. Top: 3 element tabs + "Effects" tab. When an element tab is active: 6 piece type buttons, passive name+desc, active name+desc+cooldown. When "Effects" tab is active: scrollable glossary of all square effects (Fire Square, Stone Wall, Lightning Field) and status effects (Stunned, Singed) with descriptions. Data from `AbilityInfo` and `AbilityFactory.GetCooldown()`.
+**Role:** Browse all 30 element and piece combinations plus an Effects glossary. Five element tabs, an Effects tab and six piece buttons. Each piece shows a passive and an active card with name, description, recharge time and an animated example (`AbilityExampleView`). Data from `AbilityInfo`, `AbilityFactory.GetCooldown()` and `AbilityExampleSet`.
 
 ---
 
@@ -1229,6 +1230,7 @@ and times the blow to its landing. **Turns wait for `GameMaster.BoardBusy`** (mo
 | `TurnBannerUI` | Turn, check, ability help; `TurnBannerUI.Notice(text)` for short messages. Replaces `CheckBannerUI` and `AbilityModeUI` |
 | `SelectedPieceUI` | Selected piece, abilities and Cast button, mouse and touch. Replaces `MobileAbilityButton` |
 | `HudLayout` / `IHudPart` | Rebuilds the match HUD when a device is turned. Match UI components build in `BuildHud()` |
+| `AbilityExampleView` | Small animated board that loops one `AbilityExample`; hides itself when there is none. Used by `PieceExaminePanel` |
 | `FrameLimiter` | Keeps panels and pages near the centre on ultrawide screens |
 
 **Screen shapes:** portrait, `UIKit.Compact` (phone held sideways) and landscape up to 32:9. Canvases use Expand scaling. `CameraMove` fits the board into the area the panels
@@ -1238,7 +1240,13 @@ leave free (`FreeArea`); change it together with HUD sizes. The `shapes` playtes
 
 **Castling** works from wherever the king starts (`PieceMove.CanCastleToward`): in the Board scene kings stand on column 3 and queens on column 4.
 **Square names** (`GameLogUI.SquareName`) are standard notation: column 7 is file A, row 7 is rank 1.
-**Playtests:** `PlaytestCapture` has tours `match`, `hud`, `menu`, `castle`, `soak` (long AI match), `takedowns`, `mate` and `shapes`.
+**Playtests:** `PlaytestCapture` has tours `match`, `hud`, `menu`, `castle`, `soak` (long AI match), `takedowns`, `mate`, `shapes` and `examples`.
+
+**Ability examples:** the boards on the Examine pieces page play `Resources/AbilityExamples.json` (`AbilityExample`, `AbilityExampleSet.Find(element, piece, active)` in
+`Scripts/Wizard/Data/AbilityExample.cs`). `Editor/AbilityExampleRecorder` sets up each situation on the live board, lets the real rules play it and records the result, so never edit the file by hand.
+After changing an ability run `-tour examples -write 1`; without `-write` the tour fails if a stored example no longer matches the rules.
+
+**Capture passives:** `OnAfterCapture` runs before the attacker moves. Measure from the defender's square, or use `OnAfterMove` for effects around the landing square.
 
 ### Editor Tools
 
@@ -1301,7 +1309,7 @@ public ClassName(XxxParams p) { _params = p; }              // config injection
 | `EarthBishopActive.cs` | `EarthBishopActive` | Active (CD:5) | **Petrify** — Target enemy becomes Stone Wall for 2 turns |
 | `EarthQueenPassive.cs` | `EarthQueenPassive` | Passive | **Tectonic Presence** — +1 HP to all friendly Stone Walls |
 | `EarthQueenActive.cs` | `EarthQueenActive` | Active (CD:7) | **Continental Divide** — Line of Stone Walls (3 HP, 5 sq) |
-| `EarthKingPassive.cs` | `EarthKingPassive` | Passive | **Stone Shield** — Once per game, survives capture and destroys attacker |
+| `EarthKingPassive.cs` | `EarthKingPassive` | Passive | **Stone Shield** — Once per game, when checked, stuns all checking pieces for 1 turn |
 | `EarthKingActive.cs` | `EarthKingActive` | Active (CD:8) | **Sanctuary** — Adjacent Stone Walls, king+allies immobilized |
 
 #### Lightning (`Scripts/Wizard/Abilities/Lightning/`)
@@ -1689,6 +1697,7 @@ DeckEditorPanel ─► DeckPersistence        [NEW] (saves deck data)
 DeckEditorPanel ─► PieceIndexHelper       [NEW] (piece labels)
 PieceExaminePanel ► AbilityInfo           [NEW] (ability lookups)
 PieceExaminePanel ► AbilityFactory        [NEW] (cooldown lookups)
+PieceExaminePanel ► AbilityExampleView    (animated examples)
 GameOverUI ──────► MatchConfig            [NEW] (clears on Main Menu)
 
 Square ──────────► PieceMove               (occupying piece reference)

@@ -78,72 +78,9 @@ public class EarthKingTests
     }
 
     [Test]
-    public void StoneShield_DirectInvocation_PreventsCapture()
-    {
-        // Test the passive directly (bypassing TryCapture safety guard)
-        var earthKing = builder.PlaceElementalPiece(ChessConstants.KING, ChessConstants.WHITE, 4, 4, ChessConstants.ELEMENT_EARTH);
-        builder.PlacePiece(ChessConstants.KING, ChessConstants.BLACK, 4, 0);
-        var attacker = builder.PlacePiece(ChessConstants.QUEEN, ChessConstants.BLACK, 4, 5);
-
-        builder.BoardState.RecalculateAttacks();
-
-        // Invoke passive directly
-        var passive = earthKing.elementalPiece.passive as EarthKingPassive;
-        Assert.IsNotNull(passive);
-
-        bool allowCapture = passive.OnBeforeCapture(attacker, earthKing, builder.BoardState);
-
-        Assert.IsFalse(allowCapture, "Stone Shield passive should return false (prevent capture)");
-        Assert.IsTrue(earthKing.elementalPiece.hasUsedStoneShield, "Shield should be marked as used");
-    }
-
-    [Test]
-    public void StoneShield_DirectInvocation_DestroysAttacker()
-    {
-        var earthKing = builder.PlaceElementalPiece(ChessConstants.KING, ChessConstants.WHITE, 4, 4, ChessConstants.ELEMENT_EARTH);
-        builder.PlacePiece(ChessConstants.KING, ChessConstants.BLACK, 4, 0);
-        var attacker = builder.PlacePiece(ChessConstants.QUEEN, ChessConstants.BLACK, 4, 5);
-
-        builder.BoardState.RecalculateAttacks();
-        int attackerX = attacker.curx;
-        int attackerY = attacker.cury;
-
-        var passive = earthKing.elementalPiece.passive as EarthKingPassive;
-        passive.OnBeforeCapture(attacker, earthKing, builder.BoardState);
-
-        // Attacker should be removed from board state
-        PieceMove pieceAtAttackerPos = builder.BoardState.GetPieceAt(attackerX, attackerY);
-        Assert.IsNull(pieceAtAttackerPos, "Attacker should be removed when Stone Shield activates");
-    }
-
-    [Test]
-    public void StoneShield_DirectInvocation_SecondAttemptAllows()
-    {
-        // After shield is used, passive returns true (would allow capture)
-        var earthKing = builder.PlaceElementalPiece(ChessConstants.KING, ChessConstants.WHITE, 4, 4, ChessConstants.ELEMENT_EARTH);
-        builder.PlacePiece(ChessConstants.KING, ChessConstants.BLACK, 4, 0);
-        var attacker1 = builder.PlacePiece(ChessConstants.QUEEN, ChessConstants.BLACK, 4, 5);
-
-        builder.BoardState.RecalculateAttacks();
-
-        var passive = earthKing.elementalPiece.passive as EarthKingPassive;
-
-        // First invocation - shield activates
-        passive.OnBeforeCapture(attacker1, earthKing, builder.BoardState);
-        Assert.IsTrue(earthKing.elementalPiece.hasUsedStoneShield);
-
-        // Second invocation - passive returns true (would allow, but TryCapture still blocks)
-        var attacker2 = builder.PlacePiece(ChessConstants.ROOK, ChessConstants.BLACK, 3, 4);
-        builder.BoardState.RecalculateAttacks();
-
-        bool allowSecond = passive.OnBeforeCapture(attacker2, earthKing, builder.BoardState);
-        Assert.IsTrue(allowSecond, "Passive should return true after shield is used");
-    }
-
-    [Test]
     public void StoneShield_CheckStillWorks()
     {
-        // Earth King should still be able to be put in check (shield only prevents capture)
+        // Earth King should still be able to be put in check (the shield stuns, it does not block check)
         var earthKing = builder.PlaceElementalPiece(ChessConstants.KING, ChessConstants.WHITE, 4, 4, ChessConstants.ELEMENT_EARTH);
         builder.PlacePiece(ChessConstants.KING, ChessConstants.BLACK, 4, 0);
 
@@ -153,7 +90,7 @@ public class EarthKingTests
         builder.BoardState.RecalculateAttacks();
         bool inCheck = builder.BoardState.IsKingInCheck(ChessConstants.WHITE);
 
-        Assert.IsTrue(inCheck, "Earth King should still be in check (shield only prevents capture)");
+        Assert.IsTrue(inCheck, "Earth King should still be in check (the shield stuns, it does not block check)");
     }
 
     [Test]
@@ -180,37 +117,44 @@ public class EarthKingTests
         Assert.AreEqual(0, earthKing.moves.Count, "Checkmated Earth King should have no legal moves");
     }
 
-    [Test]
-    public void StoneShield_DirectInvocation_WorksAgainstAnyPieceType()
+    /// <summary>Start a side's turn the way GameMaster does: White's pieces first, then Black's.</summary>
+    private void StartTurn(int color)
     {
-        // Test passive works against different piece types (bypassing TryCapture)
-        var earthKing = builder.PlaceElementalPiece(ChessConstants.KING, ChessConstants.WHITE, 4, 4, ChessConstants.ELEMENT_EARTH);
-        builder.PlacePiece(ChessConstants.KING, ChessConstants.BLACK, 4, 0);
-        var pawn = builder.PlacePiece(ChessConstants.PAWN, ChessConstants.BLACK, 3, 3);
-
         builder.BoardState.RecalculateAttacks();
+        var all = new List<PieceMove>(builder.BoardState.GetAllPieces(ChessConstants.WHITE));
+        all.AddRange(builder.BoardState.GetAllPieces(ChessConstants.BLACK));
+        foreach (var p in all) if (p.elementalPiece != null) p.elementalPiece.OnTurnStart(color);
+    }
 
-        var passive = earthKing.elementalPiece.passive as EarthKingPassive;
-        bool allowCapture = passive.OnBeforeCapture(pawn, earthKing, builder.BoardState);
+    [TestCase(ChessConstants.WHITE)]
+    [TestCase(ChessConstants.BLACK)]
+    public void StoneShield_StunsTheCheckerForExactlyItsNextTurn(int color)
+    {
+        int other = color == ChessConstants.WHITE ? ChessConstants.BLACK : ChessConstants.WHITE;
+        var king = builder.PlaceElementalPiece(ChessConstants.KING, color, 4, 4, ChessConstants.ELEMENT_EARTH);
+        builder.PlacePiece(ChessConstants.KING, other, 0, 0);
+        var checker = builder.PlaceElementalPiece(ChessConstants.ROOK, other, 4, 1, ChessConstants.ELEMENT_NONE);
+        var bystander = builder.PlaceElementalPiece(ChessConstants.ROOK, other, 7, 1, ChessConstants.ELEMENT_NONE);
+        king.createPieceMoves(king.piece);
 
-        Assert.IsFalse(allowCapture, "Stone Shield passive should work against pawn attacks");
-        Assert.IsTrue(earthKing.elementalPiece.hasUsedStoneShield, "Shield should be marked as used");
+        StartTurn(color);
+        Assert.IsTrue(checker.elementalPiece.IsStunned(), "stunned when the check is given");
+        Assert.IsFalse(bystander.elementalPiece.IsStunned(), "only pieces giving check are stunned");
+        StartTurn(other);
+        Assert.IsTrue(checker.elementalPiece.IsStunned(), "still stunned on its own next turn");
+        StartTurn(color);
+        Assert.IsFalse(checker.elementalPiece.IsStunned(), "free again after one turn, and the shield works only once");
+        Assert.IsTrue(king.elementalPiece.hasUsedStoneShield);
     }
 
     [Test]
-    public void StoneShield_DirectInvocation_WorksOnAnySquare()
+    public void StoneShield_IsNotSpentWithoutACheck()
     {
-        // Earth King not on starting square - passive should still work
-        var earthKing = builder.PlaceElementalPiece(ChessConstants.KING, ChessConstants.WHITE, 2, 3, ChessConstants.ELEMENT_EARTH);
-        builder.PlacePiece(ChessConstants.KING, ChessConstants.BLACK, 4, 0);
-        var attacker = builder.PlacePiece(ChessConstants.QUEEN, ChessConstants.BLACK, 2, 5);
-
-        builder.BoardState.RecalculateAttacks();
-
-        var passive = earthKing.elementalPiece.passive as EarthKingPassive;
-        bool allowCapture = passive.OnBeforeCapture(attacker, earthKing, builder.BoardState);
-
-        Assert.IsFalse(allowCapture, "Stone Shield passive should work regardless of king's position");
+        var king = builder.PlaceElementalPiece(ChessConstants.KING, ChessConstants.WHITE, 4, 4, ChessConstants.ELEMENT_EARTH);
+        builder.PlacePiece(ChessConstants.KING, ChessConstants.BLACK, 0, 0);
+        king.createPieceMoves(king.piece);
+        StartTurn(ChessConstants.WHITE);
+        Assert.IsFalse(king.elementalPiece.hasUsedStoneShield);
     }
 
     // ========== EarthKingActive (Sanctuary) ==========

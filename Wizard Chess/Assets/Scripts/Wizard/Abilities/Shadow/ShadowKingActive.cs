@@ -61,9 +61,16 @@ public class ShadowKingActive : IActiveAbility
         Square kingSquare = piece.getSquare(kingX, kingY);
         Square allySquare = piece.getSquare(allyX, allyY);
 
-        // Swap positions (move ally first, then king)
-        targetPiece.movePiece(kingX, kingY, kingSquare);
-        piece.movePiece(allyX, allyY, allySquare);
+        // Lift both before placing either. Two movePiece calls would make the ally take the king's square while the king
+        // still stands on it, and a king moving two columns would castle.
+        piece.removePieceFromSquare();
+        targetPiece.removePieceFromSquare();
+        bs.RemovePiece(kingX, kingY);
+        bs.RemovePiece(allyX, allyY);
+        Place(targetPiece, kingSquare, bs);
+        Place(piece, allySquare, bs);
+        piece.gm.enPassantTarget = null;
+        bs.RecalculateAttacks();
 
         // Both become Veiled
         if (piece.elementalPiece != null)
@@ -76,5 +83,18 @@ public class ShadowKingActive : IActiveAbility
         }
 
         return true;
+    }
+
+    private static void Place(PieceMove p, Square square, BoardState bs)
+    {
+        p.setLastPieceLocation(p.curx, p.cury);
+        p.setPieceLocation(square.x, square.y);
+        p.curSquare = square;
+        p.last = square.gameObject;
+        p.firstMove = false;
+        square.piece = p;
+        square.taken = true;
+        bs.SetPieceAt(square.x, square.y, p);
+        p.AnimateToSquare(square);
     }
 }

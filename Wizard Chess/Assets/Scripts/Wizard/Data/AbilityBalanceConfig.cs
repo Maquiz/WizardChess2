@@ -361,7 +361,7 @@ public class EarthQueenActiveParams
 [System.Serializable]
 public class EarthKingPassiveParams
 {
-    // Bedrock Throne: binary logic (on starting square = immune to check), no tunable parameters
+    // Stone Shield: once per game stun all checking pieces, no tunable parameters
 }
 
 [System.Serializable]

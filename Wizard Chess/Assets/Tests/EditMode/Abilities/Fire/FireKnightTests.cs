@@ -64,6 +64,21 @@ public class FireKnightTests
     }
 
     [Test]
+    public void Passive_RealCapture_SingesAroundTheCaptureSquare_NotTheOneLeft()
+    {
+        PlaceKings();
+        PieceMove knight = builder.PlaceElementalPiece(ChessConstants.KNIGHT, ChessConstants.WHITE, 2, 5, ChessConstants.ELEMENT_FIRE);
+        PieceMove victim = builder.PlacePiece(ChessConstants.PAWN, ChessConstants.BLACK, 3, 3);
+        PieceMove near = builder.PlaceElementalPiece(ChessConstants.PAWN, ChessConstants.BLACK, 3, 2, ChessConstants.ELEMENT_NONE);
+        PieceMove behind = builder.PlaceElementalPiece(ChessConstants.PAWN, ChessConstants.BLACK, 1, 5, ChessConstants.ELEMENT_NONE);
+
+        Assert.IsTrue(builder.GM.TryCapture(knight, victim));
+
+        Assert.IsTrue(near.elementalPiece.HasStatusEffect(StatusEffectType.Singed), "enemy beside the captured piece");
+        Assert.IsFalse(behind.elementalPiece.HasStatusEffect(StatusEffectType.Singed), "enemy beside the square the knight left");
+    }
+
+    [Test]
     public void Passive_OnAfterCapture_DoesNotSingeKings()
     {
         // Place black king adjacent to capture square

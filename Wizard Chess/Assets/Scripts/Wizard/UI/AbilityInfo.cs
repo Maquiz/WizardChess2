@@ -120,7 +120,7 @@ public static class AbilityInfo
                 case ChessConstants.KNIGHT: return "After moving, one adjacent enemy is Stunned for 1 turn.";
                 case ChessConstants.BISHOP: return "When captured, the capturing piece is Stunned for 1 turn.";
                 case ChessConstants.QUEEN: return "All friendly Stone Walls have +1 HP.";
-                case ChessConstants.KING: return "Once per game, survives capture and destroys the attacker.";
+                case ChessConstants.KING: return "Once per game, when checked, Stun all checking pieces for 1 turn.";
             }
         }
         else if (elementId == ChessConstants.ELEMENT_LIGHTNING)
@@ -379,7 +379,7 @@ public static class AbilityInfo
         switch (type)
         {
             case StatusEffectType.Stunned:
-                return "Cannot move or use abilities for the duration. Caused by Earth Knight (Tremor Hop / Earthquake), Earth Bishop (Earthen Shield), and Lightning Field squares.";
+                return "Cannot move or use abilities for the duration. Caused by Earth Knight (Tremor Hop / Earthquake), Earth Bishop (Earthen Shield), Earth King (Stone Shield), and Lightning Field squares.";
             case StatusEffectType.Singed:
                 return "Automatically captured when attacked by any piece. One-hit vulnerability. Caused by Fire Knight (Splash Damage) and Lightning Bishop (Voltage Burst).";
             case StatusEffectType.Frozen:

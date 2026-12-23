@@ -151,7 +151,7 @@ public class ChessAI : MonoBehaviour
                 if (piece == null || piece.gameObject == null) continue;
 
                 // Skip stunned pieces
-                if (piece.elementalPiece != null && piece.elementalPiece.IsStunned())
+                if (piece.elementalPiece != null && piece.elementalPiece.CannotMove())
                     continue;
 
                 piece.createPieceMoves(piece.piece);
@@ -325,7 +325,7 @@ public class ChessAI : MonoBehaviour
         {
             if (piece == null) continue;
             if (piece.elementalPiece == null) continue;
-            if (piece.elementalPiece.IsStunned()) continue;
+            if (piece.elementalPiece.CannotMove()) continue;
             if (piece.elementalPiece.active == null) continue;
             if (piece.elementalPiece.cooldown == null || !piece.elementalPiece.cooldown.IsReady) continue;
 

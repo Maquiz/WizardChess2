@@ -130,15 +130,28 @@ public class BoardState
     }
 
     /// <summary>
+    /// All pieces of the specified color that attack a square.
+    /// </summary>
+    public List<PieceMove> GetAttackers(int x, int y, int attackerColor)
+    {
+        List<PieceMove> found = new List<PieceMove>();
+        HashSet<(int, int)> attacks = new HashSet<(int, int)>();
+        foreach (PieceMove piece in GetAllPieces(attackerColor))
+        {
+            attacks.Clear();
+            AddPieceAttacks(piece, attacks);
+            if (attacks.Contains((x, y))) found.Add(piece);
+        }
+        return found;
+    }
+
+    /// <summary>
     /// Check if the king of the specified color is in check.
     /// </summary>
     public bool IsKingInCheck(int kingColor)
     {
         PieceMove king = kingColor == ChessConstants.WHITE ? whiteKing : blackKing;
         if (king == null) return false;
-
-        // Stone Shield (Earth King) does NOT prevent check - only prevents capture
-        // So we just check if the king's square is attacked
 
         int opponentColor = kingColor == ChessConstants.WHITE ? ChessConstants.BLACK : ChessConstants.WHITE;
         return IsSquareAttackedBy(king.curx, king.cury, opponentColor);
